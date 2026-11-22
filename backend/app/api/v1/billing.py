@@ -53,57 +53,89 @@ def _compute_sandbox_signature(order_id: str, payment_id: str) -> str:
     return hmac.new(secret, msg, hashlib.sha256).hexdigest()
 
 
+def calculate_seat_pricing(seats: int, currency: str = "INR") -> int:
+    """
+    Tiered pricing for selling logins:
+    - 1 to 19 logins (Single / Starter): ₹199 / $2.50 per seat
+    - 20 to 99 logins (Partner bundle): ₹149 / $1.80 per seat
+    - 100+ logins (Enterprise wholesale): ₹99 / $1.20 per seat
+    Returns total in base currency minor units (paise for INR, cents for USD).
+    """
+    if seats <= 0:
+        return 0
+    if currency == "INR":
+        if seats < 20:
+            unit_paise = 19900  # ₹199.00
+        elif seats < 100:
+            unit_paise = 14900  # ₹149.00
+        else:
+            unit_paise = 9900   # ₹99.00
+        return seats * unit_paise
+    else:  # USD cents
+        if seats < 20:
+            unit_cents = 250   # $2.50
+        elif seats < 100:
+            unit_cents = 180   # $1.80
+        else:
+            unit_cents = 120   # $1.20
+        return seats * unit_cents
+
+
 def _fulfill_transaction(tx: PaymentTransaction, payment_id: str, db: Session, actor_email: str):
-    """Idempotently activates plan / adds purchased seats and marks invoice PAID."""
-    if tx.status == "PAID":
+    """Idempotently activates plan / adds purchased seats and marks invoice PAID with ACID row-locking."""
+    # ACQUIRE ROW LOCK ON PAYMENT TRANSACTION TO PREVENT CONCURRENT DOUBLE FULFILLMENT
+    locked_tx = db.query(PaymentTransaction).filter(PaymentTransaction.id == tx.id).with_for_update().first()
+    if not locked_tx or locked_tx.status == "PAID":
         return
 
-    tx.status = "PAID"
-    tx.payment_id = payment_id
-    tx.signature_verified = True
-    tx.paid_at = datetime.utcnow()
-    if not tx.invoice_number:
-        tx.invoice_number = f"INV-POSH-{datetime.utcnow().strftime('%Y%m')}-{uuid.uuid4().hex[:6].upper()}"
+    locked_tx.status = "PAID"
+    locked_tx.payment_id = payment_id
+    locked_tx.signature_verified = True
+    locked_tx.paid_at = datetime.utcnow()
+    if not locked_tx.invoice_number:
+        locked_tx.invoice_number = f"INV-POSH-{datetime.utcnow().strftime('%Y%m')}-{uuid.uuid4().hex[:6].upper()}"
 
-    comp = db.query(Company).filter(Company.id == tx.company_id).first()
+    comp = db.query(Company).filter(Company.id == locked_tx.company_id).with_for_update().first()
+    previous_quota = comp.assigned_seat_quota or 0 if comp else 0
     if comp:
         comp.subscription_status = "ACTIVE"
-        if tx.plan_id:
-            comp.subscription_plan_id = tx.plan_id
-        if tx.seats_purchased and tx.seats_purchased > 0:
-            comp.assigned_seat_quota = (comp.assigned_seat_quota or 0) + tx.seats_purchased
+        if locked_tx.plan_id:
+            comp.subscription_plan_id = locked_tx.plan_id
+        if locked_tx.seats_purchased and locked_tx.seats_purchased > 0:
+            comp.assigned_seat_quota = previous_quota + locked_tx.seats_purchased
 
         sub = db.query(Subscription).filter(Subscription.company_id == comp.id).first()
-        duration_days = 365 if tx.billing_cycle == "ANNUAL" else 30
+        duration_days = 365 if locked_tx.billing_cycle == "ANNUAL" else 30
         if sub:
             sub.status = "ACTIVE"
-            if tx.plan_id:
-                sub.plan_id = tx.plan_id
+            if locked_tx.plan_id:
+                sub.plan_id = locked_tx.plan_id
             base_dt = sub.expiry_date if (sub.expiry_date and sub.expiry_date > datetime.utcnow()) else datetime.utcnow()
             sub.expiry_date = base_dt + timedelta(days=duration_days)
-        elif tx.plan_id:
+        elif locked_tx.plan_id:
             db.add(
                 Subscription(
                     company_id=comp.id,
-                    plan_id=tx.plan_id,
+                    plan_id=locked_tx.plan_id,
                     status="ACTIVE",
                     start_date=datetime.utcnow(),
                     expiry_date=datetime.utcnow() + timedelta(days=duration_days),
                 )
             )
 
+    new_quota = comp.assigned_seat_quota if comp else 0
     db.add(
         AuditLog(
-            company_id=tx.company_id,
+            company_id=locked_tx.company_id,
             user_email=actor_email,
             action="PAYMENT_SUCCEEDED",
             entity_type="PaymentTransaction",
-            entity_id=tx.id,
-            details=f"Invoice {tx.invoice_number} paid via {tx.provider}: {tx.currency} {tx.amount_cents / 100:.2f}",
+            entity_id=locked_tx.id,
+            details=f"Invoice {locked_tx.invoice_number} paid via {locked_tx.provider}: {locked_tx.currency} {locked_tx.amount_cents / 100:.2f}. Seat quota updated from {previous_quota} to {new_quota}.",
         )
     )
     db.commit()
-    db.refresh(tx)
+    db.refresh(locked_tx)
 
     publish_realtime_event(
         db=db,
@@ -287,7 +319,7 @@ def create_payment_checkout(
         raise HTTPException(status_code=400, detail="Invalid seat quantity")
 
     plan = None
-    amount_usd_cents = 0
+    amount_cents = 0
     desc_parts = []
 
     if plan_id:
@@ -295,20 +327,24 @@ def create_payment_checkout(
         if not plan:
             raise HTTPException(status_code=404, detail="Selected subscription plan not found")
         monthly_cents = int(round((plan.price_monthly or 0.0) * 100))
-        if billing_cycle == "ANNUAL":
-            amount_usd_cents += monthly_cents * 10  # 2 months free annually
-        else:
-            amount_usd_cents += monthly_cents
+        plan_usd_cents = (monthly_cents * 10) if billing_cycle == "ANNUAL" else monthly_cents
+        plan_amount = plan_usd_cents * INR_PER_USD if currency == "INR" else plan_usd_cents
+        amount_cents += plan_amount
         desc_parts.append(f"{plan.display_name} ({billing_cycle})")
 
     if seats_to_add > 0:
-        amount_usd_cents += seats_to_add * SEAT_PACK_PRICE_USD_CENTS
-        desc_parts.append(f"+{seats_to_add:,} Seat Licences")
+        seat_amount = calculate_seat_pricing(seats_to_add, currency)
+        amount_cents += seat_amount
+        if seats_to_add == 1:
+            desc_parts.append("1 Login / Seat Licence")
+        elif seats_to_add >= 20:
+            desc_parts.append(f"{seats_to_add:,} Logins (Partner Wholesale Bundle)")
+        else:
+            desc_parts.append(f"+{seats_to_add:,} Seat Licences")
 
-    if amount_usd_cents <= 0:
+    if amount_cents <= 0:
         raise HTTPException(status_code=400, detail="Select a paid plan or positive seat pack to checkout")
 
-    amount_cents = amount_usd_cents * INR_PER_USD if currency == "INR" else amount_usd_cents
     description = " • ".join(desc_parts) or "HRYAAR Subscription"
     order_id = f"order_posh_{uuid.uuid4().hex[:14]}"
     checkout_url = None

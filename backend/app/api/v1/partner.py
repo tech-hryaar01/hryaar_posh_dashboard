@@ -1,5 +1,6 @@
 import os
 import uuid
+import secrets
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
@@ -8,7 +9,7 @@ from sqlalchemy import func
 from app.db.session import get_db
 from app.core.config import settings
 from app.core.deps import get_current_user, require_partner_admin, require_permission
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, validate_password_strength
 from app.models.models import (
     Company, CompanySettings, User, Employee, SubscriptionPlan, Subscription, AuditLog
 )
@@ -82,6 +83,11 @@ def get_partner_portfolio_overview(
     allocated seat licences, and HR users assigned — never exposing client employee analytics or grievances.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
 
     clients = db.query(Company).filter(
         Company.partner_id == partner.id,
@@ -163,6 +169,11 @@ def list_partner_clients(
     and seat licences assigned (no employee training analytics).
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
 
     clients = db.query(Company).filter(
         Company.partner_id == partner.id,
@@ -220,6 +231,11 @@ def assign_user_to_client_by_partner(
     Allows a Partner to assign an HR Professional / Client Admin user to one of their client organisations.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
     client = db.query(Company).filter(
         Company.id == client_id,
         Company.company_type == "CLIENT"
@@ -232,7 +248,14 @@ def assign_user_to_client_by_partner(
 
     email = (payload.get("email") or "").strip()
     full_name = (payload.get("full_name") or "").strip()
-    password = payload.get("password") or "Client@1234"
+    raw_password = payload.get("password")
+    if raw_password:
+        err = validate_password_strength(raw_password)
+        if err:
+            raise HTTPException(status_code=400, detail=f"Weak password: {err}")
+        password = raw_password
+    else:
+        password = f"Posh@{secrets.token_hex(4).upper()}!{secrets.randbelow(90) + 10}"
     role = payload.get("role") or "COMPANY_ADMIN"
 
     if not email or not full_name:
@@ -271,7 +294,8 @@ def assign_user_to_client_by_partner(
         "full_name": new_user.full_name,
         "email": new_user.email,
         "role": new_user.role,
-        "company_id": client.id
+        "company_id": client.id,
+        "initial_password": password
     }
 
 
@@ -286,6 +310,11 @@ def onboard_client_by_partner(
     Enforces atomic capacity checking against the Partner's total purchased seat pool.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
 
     client_name = (payload.get("name") or "").strip()
     if not client_name:
@@ -325,7 +354,14 @@ def onboard_client_by_partner(
     if existing:
         slug = f"{slug}-{uuid.uuid4().hex[:4]}"
 
-    admin_password = payload.get("admin_password", "Client@1234")
+    raw_admin_password = payload.get("admin_password")
+    if raw_admin_password:
+        err = validate_password_strength(raw_admin_password)
+        if err:
+            raise HTTPException(status_code=400, detail=f"Weak administrator password: {err}")
+        admin_password = raw_admin_password
+    else:
+        admin_password = f"Posh@{secrets.token_hex(4).upper()}!{secrets.randbelow(90) + 10}"
 
     client = Company(
         name=client_name,
@@ -390,6 +426,7 @@ def onboard_client_by_partner(
         "partner_name": partner.name,
         "assigned_seat_quota": quota,
         "admin_email": admin_email,
+        "initial_admin_password": admin_password if admin_email else None,
         "message": f"Successfully onboarded '{client_name}'."
     }
 
@@ -406,11 +443,16 @@ def allocate_client_seats(
     beyond the partner's available seat capacity or dropping below current active employees.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
 
     client = db.query(Company).filter(
         Company.id == client_id,
         Company.company_type == "CLIENT"
-    ).first()
+    ).with_for_update().first()
     if not client or client.partner_id != partner.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -484,6 +526,11 @@ def update_partner_branding(
     - CLIENT_ONLY: Pure client branding
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
 
     if "primary_color" in payload and payload["primary_color"]:
         partner.primary_color = payload["primary_color"]
@@ -538,6 +585,11 @@ async def upload_partner_logo(
     Uploads a brand logo file for the authenticated Partner organisation and syncs it to managed clients.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
     logo_url = await _persist_uploaded_logo(partner, file)
     db.query(Company).filter(Company.partner_id == partner.id).update({"partner_logo_url": logo_url})
     db.add(AuditLog(
@@ -565,6 +617,11 @@ def update_client_branding_by_partner(
     for any individual client organisation they manage.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
     client = db.query(Company).filter(
         Company.id == client_id,
         Company.company_type == "CLIENT"
@@ -624,6 +681,11 @@ async def upload_client_logo_by_partner(
     Uploads a brand logo file for an owned client organisation under this Partner.
     """
     partner = _resolve_partner(current_user, db)
+    # ACID row-level locking on partner record:
+    locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()
+    if not locked_partner:
+        raise HTTPException(status_code=404, detail="Partner organisation record not found")
+    partner = locked_partner
     client = db.query(Company).filter(
         Company.id == client_id,
         Company.company_type == "CLIENT"

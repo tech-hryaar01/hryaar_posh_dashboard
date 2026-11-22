@@ -34,10 +34,10 @@ interface RazorpayCheckoutModalProps {
 }
 
 const SEAT_PACKS = [
-  { seats: 50, priceInr: 10000, priceUsd: 125, badge: 'Startup', popular: false },
-  { seats: 100, priceInr: 20000, priceUsd: 250, badge: 'Growth', popular: true },
-  { seats: 250, priceInr: 50000, priceUsd: 625, badge: 'Scale', popular: false },
-  { seats: 500, priceInr: 100000, priceUsd: 1250, badge: 'Enterprise', popular: false },
+  { seats: 1, priceInr: 199, priceUsd: 2.5, badge: 'Single Login', popular: false },
+  { seats: 20, priceInr: 2980, priceUsd: 36, badge: 'Partner Bundle', popular: true },
+  { seats: 50, priceInr: 7450, priceUsd: 90, badge: 'Growth Pack', popular: false },
+  { seats: 100, priceInr: 9900, priceUsd: 120, badge: 'Wholesale Enterprise', popular: false },
 ];
 
 export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
@@ -49,7 +49,7 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
   usedCredits = 0,
   onSuccess,
 }) => {
-  const [selectedPackSeats, setSelectedPackSeats] = useState<number>(100);
+  const [selectedPackSeats, setSelectedPackSeats] = useState<number>(20);
   const [customSeats, setCustomSeats] = useState<string>('');
   const [isCustom, setIsCustom] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
@@ -69,8 +69,8 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
 
   if (!isOpen) return null;
 
-  const effectiveSeats = isCustom ? Math.max(10, Number(customSeats) || 10) : selectedPackSeats;
-  const priceInr = effectiveSeats * 200; // ₹200 per employee credit
+  const effectiveSeats = isCustom ? Math.max(1, Number(customSeats) || 1) : selectedPackSeats;
+  const priceInr = effectiveSeats < 20 ? effectiveSeats * 199 : effectiveSeats < 100 ? effectiveSeats * 149 : effectiveSeats * 99;
 
   const handleProceedToRazorpay = async () => {
     setLoading(true);

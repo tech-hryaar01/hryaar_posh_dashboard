@@ -1080,9 +1080,13 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                     onChange={(e) => setSeatPackQty(Number(e.target.value))}
                     className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
                   >
-                    <option value={250}>+250 Seats (₹{(250 * 168).toLocaleString()} / $500)</option>
-                    <option value={500}>+500 Seats (₹{(500 * 168).toLocaleString()} / $1,000)</option>
-                    <option value={1000}>+1,000 Seats (₹{(1000 * 168).toLocaleString()} / $2,000)</option>
+                    <option value={1}>+1 Login (₹199 / $2.50)</option>
+                    <option value={20}>+20 Logins (Partner Bundle - ₹2,980 / $36)</option>
+                    <option value={50}>+50 Logins (Growth Pack - ₹7,450 / $90)</option>
+                    <option value={100}>+100 Logins (Enterprise Wholesale - ₹9,900 / $120)</option>
+                    <option value={250}>+250 Seats (Wholesale - ₹24,750 / $300)</option>
+                    <option value={500}>+500 Seats (Wholesale - ₹49,500 / $600)</option>
+                    <option value={1000}>+1,000 Seats (Wholesale - ₹99,000 / $1,200)</option>
                   </select>
 
                   <button

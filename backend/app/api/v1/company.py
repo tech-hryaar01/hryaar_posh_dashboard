@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.core.deps import get_current_user, get_tenant_company_id, require_role, require_company_admin, require_permission, require_branding_admin
 from app.core.permissions import user_has_permission
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, validate_password_strength
 from app.core.config import settings
 from app.services.event_bus import publish_realtime_event
 from app.models.models import (
@@ -256,12 +256,17 @@ def create_company_user(
 ):
     tenant_id = get_tenant_company_id(None, current_user, db)
     
-    # Restrict company admin from creating Super Admins
-    if payload.role in ["SUPER_ADMIN", "PLATFORM_ADMIN"]:
+    # Restrict company admin from creating Super Admins or Partner Admins
+    if payload.role in ["SUPER_ADMIN", "PLATFORM_ADMIN", "PARTNER_ADMIN", "MIDDLEMAN_ADMIN"]:
         raise HTTPException(
             status_code=403,
-            detail="Company administrators cannot create Super Admin accounts"
+            detail="Company administrators cannot create Super Admin or Partner Admin accounts"
         )
+
+    # Enforce password strength
+    pw_err = validate_password_strength(payload.password)
+    if pw_err:
+        raise HTTPException(status_code=400, detail=f"Weak password: {pw_err}")
 
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
