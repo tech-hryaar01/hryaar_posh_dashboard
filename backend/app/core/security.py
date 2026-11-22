@@ -43,6 +43,8 @@ def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(pw_bytes, salt).decode("utf-8")
 
 
+import hmac
+
 def _legacy_sha256_hash(password: str) -> str:
     return hashlib.sha256(f"{LEGACY_SHA256_SALT}{password}".encode("utf-8")).hexdigest()
 
@@ -57,8 +59,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
             return bcrypt.checkpw(pw_bytes, hashed_password.encode("utf-8"))
         except Exception:
             return False
-    # Backward-compatible legacy SHA-256 verification for un-migrated seed rows
-    return _legacy_sha256_hash(plain_password) == hashed_password
+    # Backward-compatible legacy SHA-256 verification with constant-time comparison
+    return hmac.compare_digest(_legacy_sha256_hash(plain_password), hashed_password)
 
 
 def needs_password_rehash(hashed_password: str) -> bool:

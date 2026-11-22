@@ -1,12 +1,16 @@
 import os
+import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from app.core.config import settings
 from app.core.distributed_cache import distributed_cache
 from app.core.middleware import ProductionEnterpriseMiddleware
+
+logger = logging.getLogger("uvicorn.error")
 from app.db.session import SessionLocal
 from app.api.v1.auth import router as auth_router
 from app.api.v1.endpoints import router as api_router
@@ -66,6 +70,25 @@ app.include_router(billing_router, prefix=f"{settings.API_V1_STR}/billing", tags
 app.include_router(cluster_router, prefix=f"{settings.API_V1_STR}/cluster", tags=["3-Tier Distributed Architecture & Telemetry"])
 app.include_router(realtime_router, prefix=f"{settings.API_V1_STR}/realtime", tags=["Real-time Cluster Events & SSE Stream"])
 app.include_router(api_router, prefix=f"{settings.API_V1_STR}", tags=["Multi-Tenant PoSH Dashboard"])
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    req_id = getattr(request.state, "request_id", "req-cluster")
+    logger.error(f"[X-Request-ID: {req_id}] Uncaught exception at {request.url.path}: {exc}", exc_info=True)
+    if settings.ENVIRONMENT == "production":
+        return JSONResponse(
+            status_code=500,
+            content={
+                "detail": "An internal cluster error occurred. Please retry or contact support.",
+                "request_id": req_id
+            }
+        )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": str(exc), "request_id": req_id}
+    )
+
 
 @app.get("/health")
 def health_check():

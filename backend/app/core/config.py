@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./hryaar_posh.db"
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 30
-    DB_POOL_RECYCLE: int = 1800
+    DB_POOL_RECYCLE: int = 300  # 5-minute recycling for serverless PostgreSQL connection resilience
     DB_POOL_TIMEOUT: int = 30
 
     @field_validator("DATABASE_URL", mode="before")
