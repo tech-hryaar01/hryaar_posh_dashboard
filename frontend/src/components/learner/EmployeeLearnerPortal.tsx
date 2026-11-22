@@ -227,15 +227,15 @@ export const EmployeeLearnerPortal: React.FC<EmployeeLearnerPortalProps> = ({
             primaryColor={comp.primary_color}
             size="md"
           />
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                 {comp.partner_name && comp.co_branding_mode === 'WHITE_LABEL'
                   ? comp.partner_name
                   : comp.name || 'Enterprise Client'}
               </h1>
               {comp.partner_name && comp.co_branding_mode === 'CO_BRANDED' && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70">
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 shrink-0 whitespace-nowrap">
                   <CompanyLogo
                     name={comp.partner_name}
                     logoUrl={comp.partner_logo_url}
@@ -246,12 +246,12 @@ export const EmployeeLearnerPortal: React.FC<EmployeeLearnerPortalProps> = ({
                 </span>
               )}
               {comp.partner_name && comp.co_branding_mode === 'WHITE_LABEL' && (
-                <span className="hidden sm:inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="hidden sm:inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 whitespace-nowrap">
                   {comp.name}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 font-medium">
+            <p className="text-xs text-slate-500 font-medium whitespace-nowrap">
               Mandatory PoSH Statutory Sensitization &bull; CY 2025–2026 Mandate
             </p>
           </div>
@@ -263,10 +263,10 @@ export const EmployeeLearnerPortal: React.FC<EmployeeLearnerPortalProps> = ({
               {emp.full_name?.charAt(0) || 'E'}
             </div>
             <div className="hidden sm:block text-left text-xs">
-              <div className="font-bold text-slate-900 leading-tight">
-                {emp.full_name}
+              <div className="font-bold text-slate-900 leading-tight whitespace-nowrap">
+                {(emp.full_name || 'Employee').replace(/\s*\([^)]*\)/g, '').trim()}
               </div>
-              <div className="text-[11px] font-mono text-slate-500">
+              <div className="text-[11px] font-mono text-slate-500 whitespace-nowrap">
                 {emp.employee_code} &bull; {emp.department}
               </div>
             </div>

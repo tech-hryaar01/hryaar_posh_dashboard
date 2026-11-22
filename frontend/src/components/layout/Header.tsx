@@ -59,6 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isCoBranded = Boolean(partnerName && coBrandingMode === 'CO_BRANDED');
   const displayName = isWhiteLabel ? (partnerName || companyName) : companyName;
   const displayLogo = isWhiteLabel ? (partnerLogoUrl || logoUrl) : logoUrl;
+  const cleanUserName = (userName || 'HR Administrator').replace(/\s*\([^)]*\)/g, '').trim() || userName;
 
   return (
     <header className="h-16 md:h-18 bg-white border-b border-slate-200/80 px-4 md:px-8 flex items-center justify-between sticky top-0 z-30 select-none shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
@@ -94,15 +95,15 @@ export const Header: React.FC<HeaderProps> = ({
             size="md"
           />
 
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                 {displayName}
               </h1>
 
               {/* Co-Branded Partner Pill */}
               {isCoBranded && (
-                <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 bg-teal-50 text-teal-800 text-xs font-semibold rounded-full border border-teal-200/70">
+                <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-teal-50 text-teal-800 text-[11px] font-semibold rounded-full border border-teal-200/70 shrink-0 whitespace-nowrap">
                   <CompanyLogo
                     name={partnerName || 'Partner'}
                     logoUrl={partnerLogoUrl}
@@ -114,27 +115,27 @@ export const Header: React.FC<HeaderProps> = ({
               )}
 
               {isWhiteLabel && (
-                <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-slate-100 text-slate-700 text-xs font-semibold rounded-full border border-slate-200">
+                <span className="hidden xl:inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-100 text-slate-700 text-[11px] font-semibold rounded-full border border-slate-200 shrink-0 whitespace-nowrap">
                   <span>{companyName}</span>
                 </span>
               )}
             </div>
 
-            <div className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Statutory PoSH Compliance & Audit System</span>
+            <div className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span>Statutory PoSH Compliance &amp; Audit System</span>
             </div>
           </div>
         </div>
 
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-medium">
-          <Calendar className="w-3.5 h-3.5 text-slate-500" />
+        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-medium shrink-0 whitespace-nowrap">
+          <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
           <span>CY 2025–2026 Mandate</span>
         </div>
 
         {/* Real-Time SSE Status Pill */}
         <div
-          className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+          className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap ${
             isConnected
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
               : isConnecting
@@ -144,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
           title={isConnected ? 'Real-Time Server-Sent Events sync connected' : 'Connecting to cluster event stream...'}
         >
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-2 h-2 rounded-full shrink-0 ${
               isConnected
                 ? 'bg-emerald-500 animate-pulse'
                 : isConnecting
@@ -296,16 +297,16 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* User Account Tile */}
-        <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-xs">
-            {userName ? userName.charAt(0).toUpperCase() : 'H'}
+        <div className="flex items-center gap-3 pl-3 border-l border-slate-200 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0">
+            {cleanUserName ? cleanUserName.charAt(0).toUpperCase() : 'H'}
           </div>
           <div className="hidden sm:block text-left">
-            <div className="text-xs font-bold text-slate-900 leading-tight truncate max-w-[140px]">
-              {userName}
+            <div className="text-xs font-bold text-slate-900 leading-tight whitespace-nowrap">
+              {cleanUserName}
             </div>
-            <div className="text-[11px] font-medium text-slate-500 mt-0.5">
-              {userRole === 'COMPANY_ADMIN' ? 'HR Administrator' : userRole.replace('_', ' ')}
+            <div className="text-[11px] font-medium text-slate-500 mt-0.5 whitespace-nowrap">
+              {userRole === 'COMPANY_ADMIN' ? 'HR Administrator' : userRole.replace(/_/g, ' ')}
             </div>
           </div>
         </div>

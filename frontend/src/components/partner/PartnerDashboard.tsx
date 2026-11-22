@@ -369,6 +369,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
     return name.includes(search) || slug.includes(search) || ind.includes(search);
   });
 
+  const cleanPartnerUserName = (user?.full_name || 'Partner Lead').replace(/\s*\([^)]*\)/g, '').trim() || user?.full_name || 'Partner Lead';
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans select-none">
       {/* Top Header */}
@@ -419,10 +421,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'P'}
             </div>
             <div className="hidden sm:block text-left text-xs">
-              <div className="font-bold text-slate-900 leading-tight truncate max-w-[150px]">
-                {user?.full_name || 'Partner Lead'}
+              <div className="font-bold text-slate-900 leading-tight whitespace-nowrap">
+                {cleanPartnerUserName}
               </div>
-              <div className="text-[11px] font-medium text-teal-700">
+              <div className="text-[11px] font-medium text-teal-700 whitespace-nowrap">
                 Organisation Administrator
               </div>
             </div>

@@ -129,9 +129,9 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-2 shrink-0 whitespace-nowrap">
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>CSV Active: {totalEmployees.toLocaleString()} Learners</span>
           </div>
         </div>

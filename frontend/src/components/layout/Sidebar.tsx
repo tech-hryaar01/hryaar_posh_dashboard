@@ -123,18 +123,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="relative z-10 flex flex-col h-full overflow-y-auto">
           {/* Brand Header */}
           <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <CompanyLogo
                 name={displayBrandName}
                 logoUrl={displayBrandLogo}
                 primaryColor={resolvedPrimaryColor}
                 size="md"
               />
-              <div className="truncate max-w-[150px]">
-                <div className="font-bold text-slate-100 text-sm tracking-tight truncate">
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-slate-100 text-sm tracking-tight truncate" title={displayBrandName}>
                   {displayBrandName}
                 </div>
-                <span className="text-[11px] block font-medium text-slate-400 mt-0.5 truncate">
+                <span className="text-[11px] block font-medium text-slate-400 mt-0.5 truncate" title={isWhiteLabel ? `${companyName}` : isCoBranded ? `Managed by ${partnerName}` : 'Compliance Portal'}>
                   {isWhiteLabel
                     ? `${companyName}`
                     : isCoBranded
@@ -207,16 +207,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           : 'border-transparent text-slate-300 hover:text-white hover:bg-slate-800/60'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1 mr-1.5">
                         <Icon
-                          className="w-4 h-4 transition-colors"
+                          className="w-4 h-4 shrink-0 transition-colors"
                           style={isActive ? { color: resolvedPrimaryColor } : undefined}
                         />
-                        <span>{item.label}</span>
+                        <span className="truncate whitespace-nowrap">{item.label}</span>
                       </div>
                       {item.badge && (
                         <span
-                          className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                          className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${
                             isActive
                               ? 'bg-blue-500/30 text-blue-200 border border-blue-400/30'
                               : 'bg-slate-800 text-slate-400 border border-slate-700'
@@ -257,18 +257,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* User Sign Out */}
           <div className="pt-2 flex items-center justify-between text-xs px-1 border-t border-slate-800">
-            <div className="truncate max-w-[170px]">
+            <div className="min-w-0 flex-1 mr-2">
               <div className="text-[10px] uppercase font-bold text-slate-500">
                 Organization
               </div>
-              <div className="text-slate-200 text-xs font-medium truncate">
+              <div className="text-slate-200 text-xs font-medium truncate" title={companyName}>
                 {companyName}
               </div>
             </div>
             <button
               onClick={onLogout}
               title="Sign Out"
-              className="p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
+              className="p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
