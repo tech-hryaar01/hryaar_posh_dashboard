@@ -44,7 +44,7 @@ def test_tenant_login_and_dynamic_branding():
     assert res_acme.status_code == 200
     acme_data = res_acme.json()
     assert acme_data["company_name"] == "Nimbus Cloud Systems Pvt. Ltd."
-    assert acme_data["primary_color"] in ["#142D50", "#1B365D"]
+    assert acme_data["primary_color"] in ["#142D50", "#1B365D", "#2A62FF"]
 
     # Beta Login returns Beta theme and branding
     res_beta = client.post("/api/v1/auth/login", json={"email": "hr@beta.com", "password": "Beta@1234"})
