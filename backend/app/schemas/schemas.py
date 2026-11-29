@@ -1,6 +1,15 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, field_serializer
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
+
+def serialize_utc_dt(dt: Optional[datetime]) -> Optional[str]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
 
 class Token(BaseModel):
     access_token: str
@@ -76,6 +85,10 @@ class UserSessionOut(BaseModel):
     is_current: bool = False
     created_at: datetime
     expires_at: datetime
+
+    @field_serializer("created_at", "expires_at", check_fields=False)
+    def serialize_session_dt(self, dt: datetime, _info):
+        return serialize_utc_dt(dt)
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -292,6 +305,10 @@ class ComplaintOut(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @field_serializer("incident_date", "filing_date", "target_resolution_date", "resolution_date", "created_at", "updated_at", check_fields=False)
+    def serialize_complaint_dt(self, dt: Optional[datetime], _info):
+        return serialize_utc_dt(dt)
+
 class ICMemberCreate(BaseModel):
     name: str
     email: str
@@ -325,6 +342,10 @@ class ICMemberOut(BaseModel):
     term_expiry_date: Optional[datetime] = None
     created_at: datetime
 
+    @field_serializer("appointed_date", "term_expiry_date", "created_at", check_fields=False)
+    def serialize_ic_dt(self, dt: Optional[datetime], _info):
+        return serialize_utc_dt(dt)
+
 class EmployeeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -343,6 +364,10 @@ class EmployeeOut(BaseModel):
     certificate_status: str
     certificate_id: Optional[str] = None
     updated_at: datetime
+
+    @field_serializer("training_completion_date", "updated_at", check_fields=False)
+    def serialize_emp_dt(self, dt: Optional[datetime], _info):
+        return serialize_utc_dt(dt)
 
 class EmployeeCreate(BaseModel):
     employee_code: str
@@ -400,6 +425,10 @@ class WebinarOut(BaseModel):
     last_broadcast_email_sent_at: Optional[datetime] = None
     total_emails_dispatched: int = 0
 
+    @field_serializer("session_time", "reminder_7d_sent_at", "reminder_2d_sent_at", "last_broadcast_email_sent_at", check_fields=False)
+    def serialize_webinar_dt(self, dt: Optional[datetime], _info):
+        return serialize_utc_dt(dt)
+
 class ComplianceDocOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -410,6 +439,10 @@ class ComplianceDocOut(BaseModel):
     version: str
     uploaded_at: datetime
 
+    @field_serializer("uploaded_at")
+    def serialize_uploaded_at(self, dt: datetime, _info):
+        return serialize_utc_dt(dt)
+
 class RecentActivityOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -417,6 +450,24 @@ class RecentActivityOut(BaseModel):
     details: Optional[str] = None
     user_email: Optional[str] = None
     created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime, _info):
+        return serialize_utc_dt(dt)
+
+class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    company_id: Optional[str] = None
+    user_email: Optional[str] = None
+    action: str
+    details: Optional[str] = None
+    ip_address: Optional[str] = None
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime, _info):
+        return serialize_utc_dt(dt)
 
 class SuperAdminAnalytics(BaseModel):
     total_companies: int
@@ -440,3 +491,7 @@ class SystemHealthOut(BaseModel):
     total_tenants: int
     total_users: int
     server_time: datetime
+
+    @field_serializer("server_time")
+    def serialize_server_time(self, dt: datetime, _info):
+        return serialize_utc_dt(dt)

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.models.models import ClusterEvent
 from app.core.config import settings
+from app.schemas.schemas import serialize_utc_dt
 
 logger = logging.getLogger("cluster.event_bus")
 
@@ -84,7 +85,7 @@ def get_recent_events(
             "company_id": ev.company_id,
             "user_id": ev.user_id,
             "node_id": ev.node_id,
-            "created_at": ev.created_at.isoformat() if ev.created_at else datetime.utcnow().isoformat(),
+            "created_at": serialize_utc_dt(ev.created_at) or serialize_utc_dt(datetime.utcnow()),
             "payload": payload
         })
     return results
@@ -150,7 +151,7 @@ async def sse_event_generator(
                         "company_id": ev.company_id,
                         "user_id": ev.user_id,
                         "node_id": ev.node_id,
-                        "created_at": ev.created_at.isoformat() if ev.created_at else datetime.utcnow().isoformat(),
+                        "created_at": serialize_utc_dt(ev.created_at) or serialize_utc_dt(datetime.utcnow()),
                         "payload": payload
                     })
                     current_id = max(current_id, ev.id)

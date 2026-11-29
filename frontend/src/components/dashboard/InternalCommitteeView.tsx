@@ -14,6 +14,7 @@ import {
   Scale
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { formatDate } from '@/lib/dateUtils';
 
 interface InternalCommitteeViewProps {
   companyName: string;
@@ -223,7 +224,7 @@ export const InternalCommitteeView: React.FC<InternalCommitteeViewProps> = ({ co
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">{m.name}</div>
                       <div className="text-[10px] text-slate-400 font-mono">
-                        Appointed: {new Date(m.appointed_date).toLocaleDateString()}
+                        Appointed: {formatDate(m.appointed_date)}
                       </div>
                     </td>
                     <td className="py-3 px-4">

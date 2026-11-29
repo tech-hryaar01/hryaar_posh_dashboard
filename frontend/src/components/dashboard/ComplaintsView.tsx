@@ -16,6 +16,7 @@ import {
   Lock
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { parseUtcDate, formatDate } from '@/lib/dateUtils';
 
 interface ComplaintsViewProps {
   companyName: string;
@@ -271,7 +272,7 @@ export const ComplaintsView: React.FC<ComplaintsViewProps> = ({ companyName }) =
                 </tr>
               ) : (
                 filtered.map((c) => {
-                  const filedDate = new Date(c.filing_date);
+                  const filedDate = parseUtcDate(c.filing_date) || new Date();
                   const daysElapsed = Math.floor((Date.now() - filedDate.getTime()) / (1000 * 60 * 60 * 24));
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">

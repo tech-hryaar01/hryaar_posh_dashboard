@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { apiClient } from '@/lib/api';
+import { formatDate, formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
 interface APIKeyItem {
   id: string;
@@ -310,9 +311,9 @@ export const IntegrationsView: React.FC<{ companyName: string; onSyncComplete?: 
                   <tr key={k.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-3 font-bold text-slate-800">{k.name}</td>
                     <td className="py-3 px-3 font-mono text-slate-600">{k.masked_key}</td>
-                    <td className="py-3 px-3 text-slate-500">{new Date(k.created_at).toLocaleDateString()}</td>
-                    <td className="py-3 px-3 text-slate-500">
-                      {k.last_used_at ? new Date(k.last_used_at).toLocaleTimeString() : 'Never'}
+                    <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">{formatDate(k.created_at)}</td>
+                    <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">
+                      {k.last_used_at ? `${formatDateTimeShort(k.last_used_at)} (${formatTimeAgo(k.last_used_at)})` : 'Never'}
                     </td>
                     <td className="py-3 px-3 text-right space-x-2">
                       {k.is_active ? (

@@ -22,7 +22,8 @@ from app.schemas.schemas import (
     CompanyOut, CompanyCreate, CompanyUpdate, CompanyStatusUpdate,
     UserOut, UserCreate, UserUpdate, UserResetPassword,
     SubscriptionPlanOut, SubscriptionPlanCreate, SubscriptionPlanUpdate,
-    SuperAdminAnalytics, SystemHealthOut, RecentActivityOut
+    SuperAdminAnalytics, SystemHealthOut, RecentActivityOut,
+    serialize_utc_dt
 )
 
 router = APIRouter()
@@ -884,8 +885,8 @@ def get_all_service_requests(
             "status": r.status,
             "admin_notes": r.admin_notes,
             "payload": json.loads(r.payload_json) if r.payload_json else None,
-            "created_at": r.created_at.isoformat() if r.created_at else None,
-            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            "created_at": serialize_utc_dt(r.created_at),
+            "updated_at": serialize_utc_dt(r.updated_at),
         })
     return results
 

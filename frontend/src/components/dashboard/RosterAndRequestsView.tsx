@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { RazorpayCheckoutModal } from '@/components/modals/RazorpayCheckoutModal';
+import { formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
 interface RosterAndRequestsViewProps {
   companyId: string;
@@ -809,8 +810,13 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
                         <div className="font-bold text-slate-900">{req.title}</div>
                         <div className="text-[11px] text-slate-500 line-clamp-1">{req.description}</div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
-                        {req.created_at ? new Date(req.created_at).toLocaleDateString() : '—'}
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                        {req.created_at ? (
+                          <div className="flex items-center gap-1.5">
+                            <span>{formatDateTimeShort(req.created_at)}</span>
+                            <span className="text-[10px] text-slate-400">({formatTimeAgo(req.created_at)})</span>
+                          </div>
+                        ) : '—'}
                       </td>
                       <td className="px-4 py-3">
                         <span

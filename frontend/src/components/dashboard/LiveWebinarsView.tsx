@@ -19,6 +19,7 @@ import {
   X
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { formatDateTimeShort, formatDate } from '@/lib/dateUtils';
 
 interface Webinar {
   id: string;
@@ -57,19 +58,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [reminderToast, setReminderToast] = useState<string | null>(null);
 
   const formatSessionTime = (isoString: string) => {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return isoString;
-    }
+    return formatDateTimeShort(isoString);
   };
 
   const handleBroadcastMailAll = async (webinar: Webinar) => {
@@ -209,7 +198,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                       <div className="text-xs text-emerald-700 flex items-center gap-1.5 pt-1">
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
                         <span>
-                          Broadcast sent on {new Date(webinar.last_broadcast_email_sent_at).toLocaleDateString()} &bull;{' '}
+                          Broadcast sent on {formatDate(webinar.last_broadcast_email_sent_at)} &bull;{' '}
                           {webinar.total_emails_dispatched || totalEmployees} invites logged
                         </span>
                       </div>
@@ -259,7 +248,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                         </div>
                         <div className="text-[11px] text-slate-500 font-medium">
                           {hasSent7d
-                            ? `Sent on ${new Date(webinar.reminder_7d_sent_at!).toLocaleDateString()}`
+                            ? `Sent on ${formatDate(webinar.reminder_7d_sent_at)}`
                             : 'Scheduled 7 days before session date'}
                         </div>
                       </div>
@@ -296,7 +285,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                         </div>
                         <div className="text-[11px] text-slate-500 font-medium">
                           {hasSent2d
-                            ? `Sent on ${new Date(webinar.reminder_2d_sent_at!).toLocaleDateString()}`
+                            ? `Sent on ${formatDate(webinar.reminder_2d_sent_at)}`
                             : 'Scheduled 48 hours before session date'}
                         </div>
                       </div>

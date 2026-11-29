@@ -19,6 +19,7 @@ import {
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
 import { SecuritySessionsModal } from '@/components/layout/SecuritySessionsModal';
 import { useRealtime } from '@/lib/realtime';
+import { formatTime, formatTimeAgo } from '@/lib/dateUtils';
 
 interface HeaderProps {
   userName: string;
@@ -280,8 +281,11 @@ export const Header: React.FC<HeaderProps> = ({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1">
                               <span className="font-semibold text-xs truncate">{ev.title}</span>
-                              <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                                {new Date(ev.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              <span className="text-[10px] text-slate-500 font-mono shrink-0 flex items-center gap-1">
+                                <span>{formatTime(ev.created_at)}</span>
+                                <span className="text-[9px] text-blue-600 bg-blue-50 px-1 py-0.2 rounded">
+                                  {formatTimeAgo(ev.created_at)}
+                                </span>
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{ev.message}</p>

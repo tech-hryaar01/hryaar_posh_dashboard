@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { formatDateTimeShort, formatTime, formatTimeAgo } from '@/lib/dateUtils';
 import {
   Building2,
   Users2,
@@ -741,11 +742,11 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                           <div className="font-medium text-slate-800 truncate">{log.action}</div>
                           <div className="text-[11px] text-slate-500 truncate">{log.details}</div>
                         </div>
-                        <span className="text-[11px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
-                          {new Date(log.created_at).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                        <span className="text-[11px] font-mono text-slate-500 tabular-nums whitespace-nowrap flex items-center gap-1.5">
+                          <span>{formatTime(log.created_at)}</span>
+                          <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">
+                            {formatTimeAgo(log.created_at)}
+                          </span>
                         </span>
                       </div>
                     ))}
@@ -1570,8 +1571,11 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                   <tbody className="divide-y divide-slate-100">
                     {auditLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-2.5 px-5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                          {new Date(log.created_at).toLocaleString()}
+                        <td className="py-2.5 px-5 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <span>{formatDateTimeShort(log.created_at)}</span>
+                            <span className="text-[10px] text-slate-400">({formatTimeAgo(log.created_at)})</span>
+                          </div>
                         </td>
                         <td className="py-2.5 px-4 font-mono text-[11px] font-medium text-slate-800">
                           {log.action}
@@ -1721,8 +1725,8 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                             </td>
                             <td className="py-3 px-4">
                               <div className="text-slate-800">{req.submitted_by_email || 'Client User'}</div>
-                              <div className="text-[10px] text-slate-400">
-                                {new Date(req.created_at).toLocaleString()}
+                              <div className="text-[10px] text-slate-500 font-mono">
+                                {formatDateTimeShort(req.created_at)} ({formatTimeAgo(req.created_at)})
                               </div>
                             </td>
                             <td className="py-3 px-4">

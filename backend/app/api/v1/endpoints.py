@@ -467,6 +467,7 @@ def get_compliance_documents(
     return db.query(ComplianceDocument).filter(ComplianceDocument.company_id == tenant_id).all()
 
 @router.get("/audit-logs", response_model=List[RecentActivityOut])
+@router.get("/audit-trail", response_model=List[RecentActivityOut])
 def get_audit_trail(
     company_id: Optional[str] = None,
     limit: int = 20,

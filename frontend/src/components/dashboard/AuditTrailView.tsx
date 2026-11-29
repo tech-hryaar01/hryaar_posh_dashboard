@@ -1,7 +1,8 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import { History, Shield, Terminal, Clock, CheckCircle } from 'lucide-react';
+import { formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
 interface AuditTrailViewProps {
   logs: Array<{
@@ -68,9 +69,14 @@ export const AuditTrailView: React.FC<AuditTrailViewProps> = ({ logs }) => {
                   <div className="text-slate-600 font-medium">{log.details}</div>
                 </div>
 
-                <div className="text-slate-400 font-mono text-[11px] shrink-0 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{new Date(log.created_at).toLocaleString()}</span>
+                <div className="text-slate-400 font-mono text-[11px] shrink-0 flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">
+                    <Clock className="w-3.5 h-3.5 text-slate-500" />
+                    <span>{formatDateTimeShort(log.created_at)}</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
+                    {formatTimeAgo(log.created_at)}
+                  </span>
                 </div>
               </div>
             ))}

@@ -24,7 +24,8 @@ from app.schemas.schemas import (
     CompanyOut, CompanyUpdate, CompanyBrandingOut, CompanyBrandingUpdate,
     UserOut, UserCreate, UserUpdate,
     ComplaintOut, ComplaintCreate, ComplaintUpdate,
-    ICMemberOut, ICMemberCreate, ICMemberUpdate
+    ICMemberOut, ICMemberCreate, ICMemberUpdate,
+    serialize_utc_dt
 )
 from app.services.pdf_service import PoSHReportPDFService
 
@@ -703,8 +704,8 @@ def get_company_integrations(
                 "id": k.id,
                 "name": k.name,
                 "masked_key": k.masked_key,
-                "created_at": k.created_at,
-                "last_used_at": k.last_used_at,
+                "created_at": serialize_utc_dt(k.created_at),
+                "last_used_at": serialize_utc_dt(k.last_used_at),
                 "is_active": k.is_active
             }
             for k in api_keys
@@ -930,8 +931,8 @@ def list_client_service_requests(
             "status": r.status,
             "admin_notes": r.admin_notes,
             "payload": json.loads(r.payload_json) if r.payload_json else None,
-            "created_at": r.created_at.isoformat() if r.created_at else None,
-            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            "created_at": serialize_utc_dt(r.created_at),
+            "updated_at": serialize_utc_dt(r.updated_at),
         }
         for r in requests
     ]

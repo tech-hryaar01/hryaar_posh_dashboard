@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
 interface SecuritySessionsModalProps {
   isOpen: boolean;
@@ -246,8 +247,11 @@ export const SecuritySessionsModal: React.FC<SecuritySessionsModalProps> = ({
                         <div className="text-[11px] text-slate-500 truncate mt-0.5 max-w-sm">
                           {s.user_agent || 'Web Client'}
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                          Signed in: {new Date(s.created_at).toLocaleString()}
+                        <div className="text-[10px] text-slate-500 mt-0.5 font-mono flex items-center gap-1.5">
+                          <span>Signed in: {formatDateTimeShort(s.created_at)}</span>
+                          <span className="text-[10px] text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded">
+                            {formatTimeAgo(s.created_at)}
+                          </span>
                         </div>
                       </div>
 
