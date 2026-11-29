@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, field_serializer
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 
@@ -59,7 +59,7 @@ class UserCreate(BaseModel):
     phone: Optional[str] = None
 
 class UserUpdate(BaseModel):
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     full_name: Optional[str] = None
     role: Optional[str] = None
     company_id: Optional[str] = None

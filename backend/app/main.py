@@ -90,6 +90,16 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
+@app.get("/")
+def root_probe():
+    return {
+        "status": "ok",
+        "app": "HRYAAR Digi-PoSH Multi-Tenant SaaS",
+        "version": settings.VERSION,
+        "mode": "production-ready"
+    }
+
+
 @app.get("/health")
 def health_check():
     db = SessionLocal()
@@ -111,6 +121,11 @@ def health_check():
         "cache_backend": distributed_cache.backend_type,
         "node_id": settings.CLUSTER_NODE_ID,
     }
+
+
+@app.get("/api/v1/health")
+def api_v1_health_check():
+    return health_check()
 
 
 @app.get("/health/live")
