@@ -4,7 +4,7 @@ import "./globals.css";
 import { RealtimeProvider } from "@/lib/realtime";
 
 export const metadata: Metadata = {
-  title: "HRYAAR Digi-PoSH | Enterprise Compliance Operating System",
+  title: "HRYAAR Digi-PoSH Board | Statutory Compliance System",
   description: "Next-generation statutory PoSH monitoring, assessment governance, and audit-ready reporting.",
 };
 

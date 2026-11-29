@@ -486,69 +486,17 @@ export default function Home() {
         <div className="absolute top-1/4 -left-20 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-md w-full bg-[#0A192F]/90 backdrop-blur-xl border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl relative z-10 my-auto">
+        <div className="max-w-md w-full bg-[#0A192F]/90 backdrop-blur-xl border border-slate-800 rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 my-auto">
           {/* Brand Header */}
-          <div className="text-center mb-5 sm:mb-6">
+          <div className="text-center mb-6">
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Enterprise SaaS Platform
+              HRYAAR Digi-PoSH Board
             </h2>
-            <p className="text-xs text-slate-400 mt-1">HRYAAR Digi-PoSH Governance Operating System</p>
-          </div>
-
-          {/* 1-Click Instant Showcase Launchpad */}
-          <div className="mb-5 sm:mb-6 p-3 sm:p-3.5 bg-blue-950/40 border border-blue-500/40 rounded-2xl space-y-2.5">
-            <div className="text-[11px] font-bold text-blue-300 flex items-center justify-between px-1">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span>Instant Showcase (1-Click Access)</span>
-              </span>
-              <span className="text-[10px] text-emerald-400 font-medium shrink-0">● Cluster Active</span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                disabled={loginLoading}
-                onClick={() => instantEnterWorkspace('SUPER_ADMIN')}
-                className="w-full py-2.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/25 transition-all active:scale-95 cursor-pointer flex items-center justify-between disabled:opacity-50"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <ShieldCheck className="w-4 h-4 text-blue-200 shrink-0" />
-                  <span className="truncate">👑 Super Admin Control Plane</span>
-                </div>
-                {loginLoading ? <RefreshCw className="w-3.5 h-3.5 text-blue-200 animate-spin shrink-0 ml-2" /> : <ArrowRight className="w-3.5 h-3.5 text-blue-200 shrink-0 ml-2" />}
-              </button>
-
-              <button
-                type="button"
-                disabled={loginLoading}
-                onClick={() => instantEnterWorkspace('COMPANY_ADMIN')}
-                className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-semibold text-xs rounded-xl transition-all active:scale-95 cursor-pointer flex items-center justify-between disabled:opacity-50"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="truncate">🏢 Client HR Portal (Acme / Nimbus)</span>
-                </div>
-                {loginLoading ? <RefreshCw className="w-3.5 h-3.5 text-emerald-400 animate-spin shrink-0 ml-2" /> : <ArrowRight className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-2" />}
-              </button>
-
-              <button
-                type="button"
-                disabled={loginLoading}
-                onClick={() => instantEnterWorkspace('PARTNER_ADMIN')}
-                className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-medium text-xs rounded-xl transition-all active:scale-95 cursor-pointer flex items-center justify-between disabled:opacity-50"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Layers className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="truncate">🤝 Partner Portal (LexVantage)</span>
-                </div>
-                {loginLoading ? <RefreshCw className="w-3.5 h-3.5 text-amber-400 animate-spin shrink-0 ml-2" /> : <ArrowRight className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-2" />}
-              </button>
-            </div>
+            <p className="text-xs text-slate-400 mt-1">Statutory PoSH Compliance &amp; Governance System</p>
           </div>
 
           {/* Google OAuth 2.0 Corporate SSO */}
-          <div className="mt-4">
+          <div>
             <button
               type="button"
               disabled={loginLoading}
