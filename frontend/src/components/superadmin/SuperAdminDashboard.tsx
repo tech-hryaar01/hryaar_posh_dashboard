@@ -33,6 +33,7 @@ import {
   XCircle,
   Clock,
   AlertCircle,
+  Pencil,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
@@ -152,10 +153,21 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   const [companySearch, setCompanySearch] = useState('');
   const [companyStatusFilter, setCompanyStatusFilter] = useState('ALL');
   const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('ALL');
+  const [userStatusFilter, setUserStatusFilter] = useState('ALL');
 
   // Modals
   const [isCreateCompanyOpen, setIsCreateCompanyOpen] = useState(false);
   const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
+  const [isEditUserOpen, setIsEditUserOpen] = useState(false);
+  const [selectedUserForEdit, setSelectedUserForEdit] = useState<any>(null);
+  const [editUsrName, setEditUsrName] = useState('');
+  const [editUsrEmail, setEditUsrEmail] = useState('');
+  const [editUsrRole, setEditUsrRole] = useState('COMPANY_ADMIN');
+  const [editUsrCompId, setEditUsrCompId] = useState('');
+  const [editUsrDesignation, setEditUsrDesignation] = useState('');
+  const [editUsrPhone, setEditUsrPhone] = useState('');
+  const [editUsrStatus, setEditUsrStatus] = useState('ACTIVE');
   const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
   const [selectedUserForReset, setSelectedUserForReset] = useState<any>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -372,6 +384,71 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
     }
   };
 
+  const openEditUserModal = (u: any) => {
+    setModalError(null);
+    setSelectedUserForEdit(u);
+    setEditUsrName(u.full_name || '');
+    setEditUsrEmail(u.email || '');
+    setEditUsrRole(u.role || 'COMPANY_ADMIN');
+    setEditUsrCompId(u.company_id || '');
+    setEditUsrDesignation(u.designation || '');
+    setEditUsrPhone(u.phone || '');
+    setEditUsrStatus(u.status || 'ACTIVE');
+    setIsEditUserOpen(true);
+  };
+
+  const handleEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUserForEdit) return;
+    setModalSubmitting(true);
+    setModalError(null);
+    try {
+      await apiClient.patch(`/super-admin/users/${selectedUserForEdit.id}`, {
+        full_name: editUsrName,
+        email: editUsrEmail,
+        role: editUsrRole,
+        company_id: editUsrCompId || 'none',
+        designation: editUsrDesignation,
+        phone: editUsrPhone,
+        status: editUsrStatus,
+      });
+      setIsEditUserOpen(false);
+      setSelectedUserForEdit(null);
+      await loadAllData();
+    } catch (err: any) {
+      setModalError(err.response?.data?.detail || 'Failed to update authorized user.');
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (u: any) => {
+    const nextStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    const confirmMsg =
+      nextStatus === 'SUSPENDED'
+        ? `Are you sure you want to SUSPEND access for '${u.email}'? They will be immediately signed out and blocked from logging in.`
+        : `Reactivate access for '${u.email}'?`;
+    if (!confirm(confirmMsg)) return;
+    try {
+      await apiClient.patch(`/super-admin/users/${u.id}/status?status_val=${nextStatus}`);
+      await loadAllData();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || 'Failed to update user status.');
+    }
+  };
+
+  const handleDeleteUser = async (u: any) => {
+    if (!confirm(`DANGER: Are you sure you want to permanently delete authorized login for '${u.email}'? This action cannot be undone.`)) {
+      return;
+    }
+    try {
+      await apiClient.delete(`/super-admin/users/${u.id}`);
+      await loadAllData();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || 'Failed to delete authorized user.');
+    }
+  };
+
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUserForReset) return;
@@ -466,7 +543,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
     const fullName = (u?.full_name || '').toLowerCase();
     const compName = (u?.company_name || '').toLowerCase();
     const search = userSearch.toLowerCase();
-    return email.includes(search) || fullName.includes(search) || compName.includes(search);
+    const matchesSearch = email.includes(search) || fullName.includes(search) || compName.includes(search);
+    const matchesRole = userRoleFilter === 'ALL' || u?.role === userRoleFilter;
+    const matchesStatus = userStatusFilter === 'ALL' || u?.status === userStatusFilter;
+    return matchesSearch && matchesRole && matchesStatus;
   });
 
   const partnerOrgs = companies.filter((c) => c.company_type === 'PARTNER');
@@ -1140,88 +1220,148 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
           {/* TAB 4: USERS */}
           {currentTab === 'users' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-4">
-                <div className="relative w-full sm:w-80">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    placeholder="Search users by name, email, or organisation..."
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 outline-none focus:bg-white focus:border-slate-400"
-                  />
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-4">
+                <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      placeholder="Search logins by name, email, or org..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 outline-none focus:bg-white focus:border-slate-400"
+                    />
+                  </div>
+
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 outline-none"
+                  >
+                    <option value="ALL">All Roles</option>
+                    <option value="SUPER_ADMIN">Platform Super Admin</option>
+                    <option value="PARTNER_ADMIN">Partner Admin</option>
+                    <option value="COMPANY_ADMIN">Company HR Admin</option>
+                    <option value="HR_MANAGER">HR Manager</option>
+                    <option value="IC_MEMBER">IC Member</option>
+                    <option value="EMPLOYEE">Employee / Learner</option>
+                  </select>
+
+                  <select
+                    value={userStatusFilter}
+                    onChange={(e) => setUserStatusFilter(e.target.value)}
+                    className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 outline-none"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="ACTIVE">Active (Allowed)</option>
+                    <option value="SUSPENDED">Suspended (Blocked)</option>
+                  </select>
                 </div>
 
                 <button
                   onClick={() => openAssignUserModal()}
-                  className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs rounded-lg cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs rounded-lg cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Provision user</span>
                 </button>
               </div>
 
-              <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+              <div className="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500 font-medium border-b border-slate-200">
                       <tr>
-                        <th className="py-3 px-5">User</th>
+                        <th className="py-3 px-5">Authorized Login</th>
                         <th className="py-3 px-4">Organisation</th>
                         <th className="py-3 px-4">Role</th>
                         <th className="py-3 px-4">Designation</th>
                         <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-5 text-right">Actions</th>
+                        <th className="py-3 px-5 text-right">Master Controls</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredUsers.map((u) => (
-                        <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-5">
-                            <div className="font-medium text-slate-900">{u.full_name}</div>
-                            <div className="text-[11px] font-mono text-slate-500">{u.email}</div>
-                          </td>
-                          <td className="py-3 px-4 text-slate-700 font-medium">
-                            {u.company_name || 'Platform Administration'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                              {u.role}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-slate-500">{u.designation}</td>
-                          <td className="py-3 px-4">
-                            <StatusPill status={u.status} />
-                          </td>
-                          <td className="py-3 px-5 text-right space-x-1.5 whitespace-nowrap">
-                            <button
-                              onClick={async () => {
-                                try {
-                                  await apiClient.post(`/super-admin/users/${u.id}/unlock`);
-                                  alert(`Login lockout cleared for ${u.email}.`);
-                                } catch (err: any) {
-                                  alert(err.response?.data?.detail || 'Failed to unlock user.');
-                                }
-                              }}
-                              className="px-2.5 py-1 border border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                              title="Clear brute-force login lockout"
-                            >
-                              <Unlock className="w-3 h-3" />
-                              <span>Unlock</span>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedUserForReset(u);
-                                setIsResetPasswordOpen(true);
-                              }}
-                              className="px-2.5 py-1 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <Lock className="w-3 h-3" />
-                              <span>Reset password</span>
-                            </button>
+                      {filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
+                            No authorized users match the selected filters.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        filteredUsers.map((u) => (
+                          <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3 px-5">
+                              <div className="font-semibold text-slate-900">{u.full_name}</div>
+                              <div className="text-[11px] font-mono text-slate-500">{u.email}</div>
+                            </td>
+                            <td className="py-3 px-4 text-slate-700 font-medium">
+                              {u.company_name || 'Platform Console (Global)'}
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-500">{u.designation || '—'}</td>
+                            <td className="py-3 px-4">
+                              <StatusPill status={u.status} />
+                            </td>
+                            <td className="py-3 px-5 text-right space-x-1.5 whitespace-nowrap">
+                              <button
+                                onClick={() => openEditUserModal(u)}
+                                className="px-2.5 py-1 border border-blue-200 hover:bg-blue-50 text-blue-700 rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                                title="Edit user, role, email, or company"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                onClick={() => handleToggleUserStatus(u)}
+                                className={`px-2 py-1 border rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1 ${
+                                  u.status === 'ACTIVE'
+                                    ? 'border-amber-200 hover:bg-amber-50 text-amber-700'
+                                    : 'border-emerald-200 hover:bg-emerald-50 text-emerald-700'
+                                }`}
+                                title={u.status === 'ACTIVE' ? 'Suspend authorized login' : 'Reactivate login'}
+                              >
+                                <span>{u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}</span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedUserForReset(u);
+                                  setIsResetPasswordOpen(true);
+                                }}
+                                className="px-2.5 py-1 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                                title="Reset user password"
+                              >
+                                <Lock className="w-3 h-3" />
+                                <span>Password</span>
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await apiClient.post(`/super-admin/users/${u.id}/unlock`);
+                                    alert(`Login lockout cleared for ${u.email}.`);
+                                  } catch (err: any) {
+                                    alert(err.response?.data?.detail || 'Failed to unlock user.');
+                                  }
+                                }}
+                                className="px-2 py-1 border border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 rounded-md text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                                title="Clear brute-force login lockout"
+                              >
+                                <Unlock className="w-3 h-3" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteUser(u)}
+                                className="p-1 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-400 rounded-md cursor-pointer inline-flex items-center"
+                                title="Permanently delete authorized user"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -2053,6 +2193,141 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                   className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   {modalSubmitting ? 'Assigning...' : 'Assign user'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2B: Edit Authorized User */}
+      {isEditUserOpen && selectedUserForEdit && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-blue-600" />
+                <h3 className="text-sm font-semibold text-slate-900">Edit Authorized Login</h3>
+              </div>
+              <button
+                onClick={() => setIsEditUserOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleEditUser} className="mt-4 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editUsrName}
+                  onChange={(e) => setEditUsrName(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Email Address (Login Username)</label>
+                <input
+                  type="email"
+                  required
+                  value={editUsrEmail}
+                  onChange={(e) => setEditUsrEmail(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-900 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Organisation</label>
+                <select
+                  value={editUsrCompId}
+                  onChange={(e) => setEditUsrCompId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 outline-none"
+                >
+                  <option value="">Platform Console (Global / No Tenant)</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.company_type || 'CLIENT'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Role &amp; Permissions</label>
+                <select
+                  value={editUsrRole}
+                  onChange={(e) => setEditUsrRole(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 outline-none"
+                >
+                  <option value="SUPER_ADMIN">Platform Super Admin (SUPER_ADMIN)</option>
+                  <option value="PARTNER_ADMIN">Partner Admin (PARTNER_ADMIN)</option>
+                  <option value="COMPANY_ADMIN">Company HR Admin (COMPANY_ADMIN)</option>
+                  <option value="HR_MANAGER">HR Manager (HR_MANAGER)</option>
+                  <option value="IC_MEMBER">Internal Committee Member (IC_MEMBER)</option>
+                  <option value="EMPLOYEE">Employee / Learner (EMPLOYEE)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Designation</label>
+                  <input
+                    type="text"
+                    value={editUsrDesignation}
+                    onChange={(e) => setEditUsrDesignation(e.target.value)}
+                    placeholder="e.g. Lead Counsel"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Account Status</label>
+                  <select
+                    value={editUsrStatus}
+                    onChange={(e) => setEditUsrStatus(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 outline-none"
+                  >
+                    <option value="ACTIVE">Active (Allowed)</option>
+                    <option value="SUSPENDED">Suspended (Blocked)</option>
+                    <option value="INACTIVE">Inactive (Disabled)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Phone Number (Optional)</label>
+                <input
+                  type="text"
+                  value={editUsrPhone}
+                  onChange={(e) => setEditUsrPhone(e.target.value)}
+                  placeholder="+91 ..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-900"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsEditUserOpen(false)}
+                  className="px-3.5 py-1.5 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSubmitting}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  {modalSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

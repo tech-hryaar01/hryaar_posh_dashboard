@@ -92,3 +92,89 @@ def test_lms_integrations_and_webhook_simulation():
     assert sync_data["status"] == "success"
     assert "synced_records" in sync_data
 
+
+def test_superadmin_user_crud_and_session_revocation():
+    client = TestClient(app)
+    
+    # 1. Login as Super Admin
+    sa_login = client.post("/api/v1/auth/login", json={"email": "superadmin@hryaar.com", "password": "Admin@1234"})
+    assert sa_login.status_code == 200
+    sa_token = sa_login.json()["access_token"]
+    sa_headers = {"Authorization": f"Bearer {sa_token}"}
+
+    # 2. Provision new authorized user
+    create_resp = client.post(
+        "/api/v1/super-admin/users",
+        headers=sa_headers,
+        json={
+            "email": "authorized.officer@acme.com",
+            "full_name": "Initial Officer Name",
+            "password": "Password@1234",
+            "role": "COMPANY_ADMIN",
+            "company_id": "c-acme-corp-1250",
+            "designation": "Junior Officer"
+        }
+    )
+    assert create_resp.status_code == 200
+    new_user = create_resp.json()
+    user_id = new_user["id"]
+    assert new_user["email"] == "authorized.officer@acme.com"
+
+    # 3. Edit user details via Master PATCH endpoint
+    edit_resp = client.patch(
+        f"/api/v1/super-admin/users/{user_id}",
+        headers=sa_headers,
+        json={
+            "full_name": "Chief Compliance Officer",
+            "designation": "Principal PoSH Officer",
+            "role": "COMPANY_ADMIN"
+        }
+    )
+    assert edit_resp.status_code == 200
+    updated = edit_resp.json()
+    assert updated["full_name"] == "Chief Compliance Officer"
+    assert updated["designation"] == "Principal PoSH Officer"
+
+    # 4. Suspend user
+    suspend_resp = client.patch(
+        f"/api/v1/super-admin/users/{user_id}/status?status_val=SUSPENDED",
+        headers=sa_headers
+    )
+    assert suspend_resp.status_code == 200
+    assert suspend_resp.json()["status"] == "SUSPENDED"
+
+    # 5. Suspended user login attempt must be rejected with HTTP 403
+    suspended_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "authorized.officer@acme.com", "password": "Password@1234"}
+    )
+    assert suspended_login.status_code == 403
+
+    # 6. Reactivate user
+    activate_resp = client.patch(
+        f"/api/v1/super-admin/users/{user_id}/status?status_val=ACTIVE",
+        headers=sa_headers
+    )
+    assert activate_resp.status_code == 200
+    assert activate_resp.json()["status"] == "ACTIVE"
+
+    # 7. Reactivated user login succeeds
+    active_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "authorized.officer@acme.com", "password": "Password@1234"}
+    )
+    assert active_login.status_code == 200
+
+    # 8. Delete user permanently via Master DELETE endpoint
+    del_resp = client.delete(f"/api/v1/super-admin/users/{user_id}", headers=sa_headers)
+    assert del_resp.status_code == 200
+    assert del_resp.json()["status"] == "success"
+
+    # 9. Deleted user cannot log in
+    deleted_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "authorized.officer@acme.com", "password": "Password@1234"}
+    )
+    assert deleted_login.status_code == 401
+
+

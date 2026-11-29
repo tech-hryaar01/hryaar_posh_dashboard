@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Query
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.core.deps import require_super_admin
@@ -16,7 +17,7 @@ from app.services.csv_service import CSVImportService
 from app.models.models import (
     Company, CompanySettings, User, Employee, Complaint, 
     SubscriptionPlan, Subscription, AuditLog, Webinar, ComplianceDocument,
-    ClientServiceRequest
+    ClientServiceRequest, UserSession
 )
 from app.schemas.schemas import (
     CompanyOut, CompanyCreate, CompanyUpdate, CompanyStatusUpdate,
@@ -579,6 +580,13 @@ def update_user_status(
     user.status = status_val
     user.is_active = (status_val == "ACTIVE")
 
+    # If deactivating or suspending, instantly revoke all active user sessions across the cluster
+    if status_val != "ACTIVE":
+        active_sessions = db.query(UserSession).filter(UserSession.user_id == user.id, UserSession.is_revoked == False).all()
+        for s in active_sessions:
+            s.is_revoked = True
+            distributed_cache.set(f"revoked_jti:{s.jti}", True, ttl_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+
     audit = AuditLog(
         company_id=user.company_id,
         actor_user_id=admin.id,
@@ -606,6 +614,153 @@ def update_user_status(
         last_login_at=user.last_login_at
     )
 
+@router.patch("/users/{user_id}", response_model=UserOut)
+def update_user_details(
+    user_id: str,
+    payload: UserUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin)
+):
+    """
+    Super Admin Master Endpoint: updates an authorized login's metadata, role, or company assignment.
+    Automatically handles uniqueness, input sanitization, and session revocation upon security changes.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    changes = []
+    revoke_sessions = False
+
+    if payload.email is not None:
+        new_email = payload.email.strip().lower()
+        if new_email and new_email != user.email:
+            existing = db.query(User).filter(func.lower(User.email) == new_email, User.id != user.id).first()
+            if existing:
+                raise HTTPException(status_code=400, detail=f"Email '{new_email}' is already in use by another account.")
+            changes.append(f"email: {user.email} -> {new_email}")
+            user.email = new_email
+            revoke_sessions = True
+
+    if payload.full_name is not None and payload.full_name.strip():
+        if payload.full_name.strip() != user.full_name:
+            changes.append(f"name: {user.full_name} -> {payload.full_name.strip()}")
+            user.full_name = payload.full_name.strip()
+
+    if payload.role is not None:
+        valid_roles = {"SUPER_ADMIN", "COMPANY_ADMIN", "PARTNER_ADMIN", "HR_MANAGER", "IC_MEMBER", "EMPLOYEE"}
+        if payload.role not in valid_roles:
+            raise HTTPException(status_code=400, detail=f"Invalid role. Allowed roles: {', '.join(sorted(valid_roles))}")
+        if payload.role != user.role:
+            changes.append(f"role: {user.role} -> {payload.role}")
+            user.role = payload.role
+            revoke_sessions = True
+
+    if payload.company_id is not None:
+        if payload.company_id == "" or payload.company_id.lower() in ("none", "null"):
+            if user.company_id is not None:
+                user.company_id = None
+                changes.append("company: reassigned to Platform Console")
+        else:
+            comp = db.query(Company).filter(Company.id == payload.company_id).first()
+            if not comp:
+                raise HTTPException(status_code=404, detail="Selected company does not exist.")
+            if user.company_id != payload.company_id:
+                changes.append(f"company: reassigned to {comp.name}")
+                user.company_id = payload.company_id
+
+    if payload.designation is not None:
+        user.designation = payload.designation.strip() or "Corporate Administrator"
+
+    if payload.phone is not None:
+        user.phone = payload.phone.strip() or None
+
+    if payload.status is not None:
+        status_clean = payload.status.strip().upper()
+        if status_clean not in ("ACTIVE", "SUSPENDED", "INACTIVE"):
+            raise HTTPException(status_code=400, detail="Status must be ACTIVE, SUSPENDED, or INACTIVE")
+        if status_clean != user.status:
+            changes.append(f"status: {user.status} -> {status_clean}")
+            user.status = status_clean
+            user.is_active = (status_clean == "ACTIVE")
+            if status_clean != "ACTIVE":
+                revoke_sessions = True
+
+    if revoke_sessions:
+        active_sessions = db.query(UserSession).filter(UserSession.user_id == user.id, UserSession.is_revoked == False).all()
+        for s in active_sessions:
+            s.is_revoked = True
+            distributed_cache.set(f"revoked_jti:{s.jti}", True, ttl_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+
+    audit = AuditLog(
+        company_id=user.company_id,
+        actor_user_id=admin.id,
+        user_email=admin.email,
+        action="USER_UPDATED_BY_SUPERADMIN",
+        details=f"Super Admin updated user '{user.email}': {', '.join(changes) if changes else 'Metadata refreshed'}"
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(user)
+
+    comp_name = user.company.name if user.company else "HRYAAR Platform"
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        company_id=user.company_id,
+        company_name=comp_name,
+        designation=user.designation,
+        phone=user.phone,
+        is_active=user.is_active,
+        status=user.status,
+        created_at=user.created_at,
+        last_login_at=user.last_login_at
+    )
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin)
+):
+    """
+    Super Admin Master Endpoint: permanently removes an authorized login and revokes all active sessions.
+    Strictly forbids self-deletion of the active Super Admin session.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="Cannot delete your own active Super Admin account.")
+
+    # Invalidate and purge all user sessions
+    sessions = db.query(UserSession).filter(UserSession.user_id == user.id).all()
+    for s in sessions:
+        distributed_cache.set(f"revoked_jti:{s.jti}", True, ttl_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+    db.query(UserSession).filter(UserSession.user_id == user.id).delete(synchronize_session=False)
+
+    # Clean lockout and rate-limiting keys
+    normalized_email = user.email.strip().lower()
+    distributed_cache.delete(f"auth_fail:{normalized_email}")
+    distributed_cache.delete(f"auth_lock:{normalized_email}")
+
+    audit = AuditLog(
+        company_id=user.company_id,
+        actor_user_id=admin.id,
+        user_email=admin.email,
+        action="USER_DELETED_BY_SUPERADMIN",
+        details=f"Super Admin permanently deleted login for '{user.email}' (Role: {user.role})"
+    )
+    db.add(audit)
+    user_email = user.email
+    db.delete(user)
+    db.commit()
+
+    return {"status": "success", "message": f"Authorized login for {user_email} has been permanently deleted."}
+
 @router.post("/users/{user_id}/reset-password")
 def reset_user_password(
     user_id: str,
@@ -622,7 +777,14 @@ def reset_user_password(
         raise HTTPException(status_code=400, detail=pw_err)
 
     user.hashed_password = get_password_hash(payload.new_password)
-    # Also clear any active brute-force lockout for the account upon admin reset
+    
+    # Revoke all active sessions on password change
+    active_sessions = db.query(UserSession).filter(UserSession.user_id == user.id, UserSession.is_revoked == False).all()
+    for s in active_sessions:
+        s.is_revoked = True
+        distributed_cache.set(f"revoked_jti:{s.jti}", True, ttl_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+
+    # Clear active brute-force lockout
     normalized_email = user.email.strip().lower()
     distributed_cache.delete(f"auth_fail:{normalized_email}")
     distributed_cache.delete(f"auth_lock:{normalized_email}")
