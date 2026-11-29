@@ -19,30 +19,17 @@ class CSVImportService:
         db.refresh(import_job)
 
         try:
-            # Parse CSV with pandas
-            df = pd.read_csv(io.BytesIO(file_bytes))
+            # Parse CSV or Excel with pandas
+            if filename.lower().endswith((".xlsx", ".xls")):
+                df = pd.read_excel(io.BytesIO(file_bytes))
+            else:
+                try:
+                    df = pd.read_csv(io.BytesIO(file_bytes), encoding="utf-8-sig")
+                except Exception:
+                    df = pd.read_csv(io.BytesIO(file_bytes), encoding="latin1")
             
-            # Normalize column names (strip whitespace and lowercase)
-            df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
-            
-            # Required standard columns mapping
-            # Support Leap10x headers or standard headers
-            col_map = {
-                "emp_id": "employee_code",
-                "employee_id": "employee_code",
-                "employee_code": "employee_code",
-                "first_name": "first_name",
-                "last_name": "last_name",
-                "name": "full_name",
-                "email": "email",
-                "department": "department",
-                "designation": "designation",
-                "progress": "progress",
-                "training_progress": "progress",
-                "score": "score",
-                "assessment_score": "score",
-                "completion_date": "completion_date"
-            }
+            # Normalize column names (strip whitespace, lowercase, and underscores)
+            df.columns = [str(c).strip().lower().replace(" ", "_").replace("-", "_") for c in df.columns]
             
             total_rows = len(df)
             successful_rows = 0
@@ -57,36 +44,86 @@ class CSVImportService:
 
             for idx, row in df.iterrows():
                 try:
-                    code = str(row.get("employee_code", row.get("emp_id", row.get("employee_id", "")))).strip()
-                    email = str(row.get("email", "")).strip()
+                    code_val = (
+                        row.get("employee_code") 
+                        or row.get("emp_code") 
+                        or row.get("emp_id") 
+                        or row.get("employee_id") 
+                        or row.get("id") 
+                        or row.get("staff_id") 
+                        or ""
+                    )
+                    code = str(code_val).strip()
+
+                    email_val = (
+                        row.get("email") 
+                        or row.get("corporate_email") 
+                        or row.get("work_email") 
+                        or row.get("email_address") 
+                        or row.get("user_email") 
+                        or ""
+                    )
+                    email = str(email_val).strip().lower()
                     
                     if not code or not email or code == "nan" or email == "nan":
                         failed_rows += 1
                         continue
 
-                    dept = str(row.get("department", "General")).strip()
-                    if dept == "nan":
+                    dept_val = row.get("department") or row.get("dept") or row.get("division") or row.get("team") or "General"
+                    dept = str(dept_val).strip()
+                    if not dept or dept == "nan":
                         dept = "General"
 
+                    designation_val = row.get("designation") or row.get("title") or row.get("role") or row.get("position") or "Team Member"
+                    designation = str(designation_val).strip()
+                    if not designation or designation == "nan":
+                        designation = "Team Member"
+
                     # Names
-                    first_name = str(row.get("first_name", "")).strip()
-                    last_name = str(row.get("last_name", "")).strip()
+                    first_name_val = row.get("first_name", "")
+                    last_name_val = row.get("last_name", "")
+                    first_name = str(first_name_val).strip() if pd.notna(first_name_val) else ""
+                    last_name = str(last_name_val).strip() if pd.notna(last_name_val) else ""
+
                     if not first_name or first_name == "nan":
-                        full_name = str(row.get("name", "Employee")).strip()
+                        name_val = (
+                            row.get("name") 
+                            or row.get("full_name") 
+                            or row.get("employee_name") 
+                            or row.get("learner_name") 
+                            or "Employee"
+                        )
+                        full_name = str(name_val).strip()
                         parts = full_name.split(" ", 1)
                         first_name = parts[0]
                         last_name = parts[1] if len(parts) > 1 else ""
 
                     # Progress & scores
-                    raw_progress = row.get("progress", row.get("training_progress", 0))
+                    raw_progress = (
+                        row.get("progress") 
+                        if pd.notna(row.get("progress")) 
+                        else (
+                            row.get("module_progress") 
+                            if pd.notna(row.get("module_progress")) 
+                            else row.get("training_progress", 0)
+                        )
+                    )
                     try:
                         progress = float(str(raw_progress).replace("%", "").strip())
                     except:
                         progress = 0.0
 
-                    raw_score = row.get("score", row.get("assessment_score", None))
+                    raw_score = (
+                        row.get("score") 
+                        if pd.notna(row.get("score")) 
+                        else (
+                            row.get("assessment_score") 
+                            if pd.notna(row.get("assessment_score")) 
+                            else None
+                        )
+                    )
                     score = None
-                    if pd.notna(raw_score):
+                    if pd.notna(raw_score) and str(raw_score).strip().upper() != "N/A":
                         try:
                             score = float(str(raw_score).replace("%", "").strip())
                         except:

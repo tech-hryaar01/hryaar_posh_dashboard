@@ -114,11 +114,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {file ? file.name : 'Select a Leap10x CSV export file'}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Columns: employee_code, name, email, department, progress, score
+            Columns: employee_code, name, email, department, progress, score (CSV or Excel)
           </p>
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.xlsx,.xls"
             onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}
             className="mt-3 text-xs text-slate-600 cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:border-0 file:rounded-lg file:text-xs file:font-medium file:bg-slate-900 file:text-white hover:file:bg-slate-800"
           />

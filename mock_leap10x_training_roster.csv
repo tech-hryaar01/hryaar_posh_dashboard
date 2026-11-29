@@ -1,0 +1,11 @@
+employee_code,name,email,department,designation,progress,score
+CPE-1001,Aarav Sharma,aarav.sharma@crestline.com,Engineering,Lead Systems Architect,100,95
+CPE-1002,Pooja Iyer,pooja.iyer@crestline.com,Human Resources,HR Business Partner,100,88
+CPE-1003,Rohan Kulkarni,rohan.kulkarni@crestline.com,Operations,Operations Manager,100,82
+CPE-1004,Ananya Verma,ananya.verma@crestline.com,Finance,Senior Financial Analyst,100,91
+CPE-1005,Vikram Malhotra,vikram.malhotra@crestline.com,Sales & Marketing,Enterprise Account Director,75,65
+CPE-1006,Neha Deshmukh,neha.deshmukh@crestline.com,Product Design,UX Lead,100,94
+CPE-1007,Siddharth Patel,siddharth.patel@crestline.com,Legal & Compliance,Compliance Specialist,100,98
+CPE-1008,Divya Nair,divya.nair@crestline.com,Customer Success,Client Partner,40,55
+CPE-1009,Karan Kapoor,karan.kapoor@crestline.com,Engineering,Senior DevOps Engineer,100,85
+CPE-1010,Sneha Reddy,sneha.reddy@crestline.com,Quality Assurance,QA Lead,100,90
