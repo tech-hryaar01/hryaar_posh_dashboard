@@ -124,34 +124,36 @@ export const IntegrationsView: React.FC<{ companyName: string; onSyncComplete?: 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Webhook className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shadow-xs shrink-0">
+              <Webhook className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-[#0A192F] tracking-tight">
-                  LMS & Webhook Integration Gateway
-                </h2>
-                <span className="text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0">
                   Real-time Ingestion
                 </span>
+                <span className="text-slate-300">&bull;</span>
+                <span className="text-xs font-semibold text-slate-700">{companyName}</span>
               </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+                LMS &amp; Webhook Integration Gateway
+              </h2>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
                 Automated continuous sync with Leap10x, Cornerstone OnDemand, Workday, and SAP SuccessFactors.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               onClick={handleSimulateSync}
               disabled={syncing}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
             >
-              <Zap className={`w-3.5 h-3.5 ${syncing ? 'animate-bounce' : ''}`} />
+              <Zap className={`w-3.5 h-3.5 ${syncing ? 'animate-bounce text-amber-400' : ''}`} />
               <span>{syncing ? 'Ingesting Batch...' : 'Simulate Leap10x LMS Sync'}</span>
             </button>
           </div>
@@ -168,13 +170,13 @@ export const IntegrationsView: React.FC<{ companyName: string; onSyncComplete?: 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
           <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50">
             <span className="text-[10px] font-bold uppercase text-slate-400">Supported Connector</span>
-            <p className="font-extrabold text-sm text-[#0A192F] mt-1">{data?.lms_adapter}</p>
+            <p className="font-extrabold text-sm text-slate-900 mt-1">{data?.lms_adapter}</p>
             <span className="text-[11px] text-slate-500 mt-0.5 block">REST JSON Webhook Relay</span>
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50">
             <span className="text-[10px] font-bold uppercase text-slate-400">Sync Cadence</span>
-            <p className="font-extrabold text-sm text-[#0A192F] mt-1">{data?.sync_frequency}</p>
+            <p className="font-extrabold text-sm text-slate-900 mt-1">{data?.sync_frequency}</p>
             <span className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Webhook Listener Active

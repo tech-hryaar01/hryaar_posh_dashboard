@@ -367,7 +367,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
 
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500 font-medium">
         <span>
-          Showing {employees.length === 0 ? 0 : startIndex + 1}&ndash;{Math.min(startIndex + pageSize, employees.length)} of {employees.length.toLocaleString()} records
+          Showing {filteredEmployees.length === 0 ? 0 : startIndex + 1}&ndash;{Math.min(startIndex + pageSize, filteredEmployees.length)} of {filteredEmployees.length.toLocaleString()} records{filteredEmployees.length !== employees.length ? ` (filtered from ${employees.length.toLocaleString()} total)` : ''}
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-2">

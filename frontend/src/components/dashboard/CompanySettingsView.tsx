@@ -59,18 +59,25 @@ export const CompanySettingsView: React.FC<CompanySettingsViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2A62FF] flex items-center justify-center">
-            <Sliders className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-[#0A192F] tracking-tight">
-              Company-Wide PoSH Compliance Rules
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Configure tenant-specific passing criteria, certificate prefixes, and statutory escalation workflows.
-            </p>
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-slate-100 gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shadow-xs shrink-0">
+              <Sliders className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200/60 shrink-0">
+                  Tenant Policies
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+                Company-Wide PoSH Compliance Rules
+              </h2>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Configure tenant-specific passing criteria, certificate prefixes, and statutory escalation workflows.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -213,7 +220,7 @@ export const CompanySettingsView: React.FC<CompanySettingsViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#2A62FF] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white font-bold text-xs rounded-xl shadow-[0_4px_16px_rgba(42,98,255,0.35)] transition-all cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Committing Settings...' : 'Save Tenant Configuration'}</span>

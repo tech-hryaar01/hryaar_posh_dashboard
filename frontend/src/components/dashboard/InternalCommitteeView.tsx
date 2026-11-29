@@ -97,27 +97,27 @@ export const InternalCommitteeView: React.FC<InternalCommitteeViewProps> = ({ co
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-extrabold uppercase bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200/60 flex items-center gap-1">
-              <Scale className="w-3 h-3" />
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span className="text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-200/70 flex items-center gap-1.5">
+              <Scale className="w-3 h-3 text-amber-600" />
               <span>Section 4 Mandatory Constitution</span>
             </span>
             <span className="text-slate-300">&bull;</span>
-            <span className="text-xs font-semibold text-slate-500">{companyName}</span>
+            <span className="text-xs font-semibold text-slate-700">{companyName}</span>
           </div>
-          <h2 className="text-xl font-black text-[#0A192F] tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
             Internal Committee (IC) Gazette Constitution
           </h2>
-          <p className="text-xs text-slate-500 mt-1 font-medium max-w-2xl leading-relaxed">
+          <p className="text-xs text-slate-500 mt-1 max-w-2xl font-medium leading-relaxed">
             Statutory registry of appointed Internal Committee members responsible for prevention, prohibition, and confidential redressal under the PoSH Act 2013.
           </p>
         </div>
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
+          className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Appoint Committee Member</span>
@@ -221,7 +221,7 @@ export const InternalCommitteeView: React.FC<InternalCommitteeViewProps> = ({ co
                 members.map((m) => (
                   <tr key={m.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[#0A192F]">{m.name}</div>
+                      <div className="font-bold text-slate-900">{m.name}</div>
                       <div className="text-[10px] text-slate-400 font-mono">
                         Appointed: {new Date(m.appointed_date).toLocaleDateString()}
                       </div>
