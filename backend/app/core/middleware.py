@@ -45,6 +45,8 @@ class AuthRateLimiter:
 
 auth_rate_limiter = AuthRateLimiter(max_requests=30, window_seconds=60, prefix="rl:auth:")
 billing_rate_limiter = AuthRateLimiter(max_requests=30, window_seconds=60, prefix="rl:billing:")
+sensitive_rate_limiter = AuthRateLimiter(max_requests=15, window_seconds=60, prefix="rl:sensitive:")
+general_api_rate_limiter = AuthRateLimiter(max_requests=240, window_seconds=60, prefix="rl:api:")
 
 
 class ProductionEnterpriseMiddleware(BaseHTTPMiddleware):
@@ -52,7 +54,7 @@ class ProductionEnterpriseMiddleware(BaseHTTPMiddleware):
         client_ip = _resolve_client_ip(request)
         path = request.url.path
 
-        # 1. Rate Limiting for Auth & Billing checkout endpoints (skip synthetic FastAPI TestClient IP)
+        # 1. Rate Limiting for Auth, Billing, Sensitive Actions & General API (skip synthetic FastAPI TestClient IP)
         if client_ip != "testclient":
             if (path.endswith("/auth/login") or path.endswith("/auth/google")) and request.method == "POST":
                 if not auth_rate_limiter.is_allowed(client_ip):
@@ -66,6 +68,26 @@ class ProductionEnterpriseMiddleware(BaseHTTPMiddleware):
                     return JSONResponse(
                         status_code=429,
                         content={"detail": "Rate limit exceeded on billing checkout. Please retry in 60 seconds."},
+                        headers={"Retry-After": "60"}
+                    )
+            elif request.method == "POST" and (
+                "/mail-all" in path
+                or "/reminders" in path
+                or "/import/csv" in path
+                or "/upload-csv" in path
+                or "/reset-password" in path
+            ):
+                if not sensitive_rate_limiter.is_allowed(client_ip):
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "Rate limit exceeded for sensitive operation. Please retry in 60 seconds."},
+                        headers={"Retry-After": "60"}
+                    )
+            elif path.startswith("/api/"):
+                if not general_api_rate_limiter.is_allowed(client_ip):
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "API rate limit exceeded. Please slow down and retry shortly."},
                         headers={"Retry-After": "60"}
                     )
 

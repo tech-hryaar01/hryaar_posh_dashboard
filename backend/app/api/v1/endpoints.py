@@ -594,8 +594,13 @@ async def import_csv_data(
 ):
     if not company_id:
         raise HTTPException(status_code=400, detail="Target client company_id is required for Leap10x CSV import")
+    filename_clean = (file.filename or "").strip()
+    if not filename_clean.lower().endswith((".csv", ".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Unsupported file format. Only .csv, .xlsx, and .xls files are permitted.")
     tenant_id = get_tenant_company_id(company_id, current_user, db)
     content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Upload exceeds maximum allowed size of 10MB.")
     res = CSVImportService.process_csv(
         file_bytes=content,
         filename=file.filename,

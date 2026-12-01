@@ -141,13 +141,13 @@ def _fulfill_transaction(tx: PaymentTransaction, payment_id: str, db: Session, a
         db=db,
         event_type="INVOICE_PAID",
         title="Payment & Invoice Verified",
-        message=f"Invoice {tx.invoice_number} paid ({tx.currency} {tx.amount_cents / 100:.2f}). {tx.seats_purchased or 0} seats provisioned.",
-        company_id=tx.company_id,
+        message=f"Invoice {locked_tx.invoice_number} paid ({locked_tx.currency} {locked_tx.amount_cents / 100:.2f}). {locked_tx.seats_purchased or 0} seats provisioned.",
+        company_id=locked_tx.company_id,
         payload={
-            "invoice_number": tx.invoice_number,
-            "order_id": tx.order_id,
-            "amount": tx.amount_cents / 100,
-            "seats_purchased": tx.seats_purchased
+            "invoice_number": locked_tx.invoice_number,
+            "order_id": locked_tx.order_id,
+            "amount": locked_tx.amount_cents / 100,
+            "seats_purchased": locked_tx.seats_purchased
         }
     )
 
@@ -314,9 +314,21 @@ def create_payment_checkout(
         billing_cycle = "MONTHLY"
 
     plan_id = payload.get("plan_id")
-    seats_to_add = int(payload.get("seats_to_add") or 0)
+    try:
+        seats_to_add = int(payload.get("seats_to_add") or 0)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Invalid seat quantity: must be a whole number")
     if seats_to_add < 0 or seats_to_add > 100000:
         raise HTTPException(status_code=400, detail="Invalid seat quantity")
+
+    has_live_gateway = bool((settings.RAZORPAY_KEY_ID and settings.RAZORPAY_KEY_SECRET) or settings.STRIPE_SECRET_KEY)
+    is_super_admin = current_user.role in ["SUPER_ADMIN", "PLATFORM_ADMIN"]
+    if provider == "SANDBOX" and not is_super_admin:
+        if not settings.ALLOW_SANDBOX_PAYMENTS or (settings.ENVIRONMENT == "production" and has_live_gateway):
+            raise HTTPException(
+                status_code=403,
+                detail="Sandbox checkout is disabled in production when live payment gateways are active."
+            )
 
     plan = None
     amount_cents = 0
@@ -374,13 +386,18 @@ def create_payment_checkout(
         key_id = settings.RAZORPAY_KEY_ID
 
     elif provider == "STRIPE" and settings.STRIPE_SECRET_KEY:
+        success_url = str(payload.get("success_url") or "https://hryaar-posh-dashboard-nu.vercel.app/?payment=success").strip()
+        cancel_url = str(payload.get("cancel_url") or "https://hryaar-posh-dashboard-nu.vercel.app/?payment=cancelled").strip()
+        for url_val in (success_url, cancel_url):
+            if not (url_val.startswith("https://") or url_val.startswith("http://localhost") or url_val.startswith("http://127.0.0.1")):
+                raise HTTPException(status_code=400, detail="Invalid redirect URL scheme for Stripe checkout")
         resp = httpx.post(
             "https://api.stripe.com/v1/checkout/sessions",
             headers={"Authorization": f"Bearer {settings.STRIPE_SECRET_KEY}"},
             data={
                 "mode": "payment",
-                "success_url": str(payload.get("success_url") or "http://localhost:3001/?payment=success"),
-                "cancel_url": str(payload.get("cancel_url") or "http://localhost:3001/?payment=cancelled"),
+                "success_url": success_url,
+                "cancel_url": cancel_url,
                 "line_items[0][price_data][currency]": currency.lower(),
                 "line_items[0][price_data][product_data][name]": description,
                 "line_items[0][price_data][unit_amount]": str(amount_cents),
@@ -412,20 +429,6 @@ def create_payment_checkout(
     db.add(tx)
     db.commit()
     db.refresh(tx)
-
-    publish_realtime_event(
-        db=db,
-        event_type="INVOICE_PAID",
-        title="Payment & Invoice Verified",
-        message=f"Invoice {tx.invoice_number} paid ({tx.currency} {tx.amount_cents / 100:.2f}). {tx.seats_purchased or 0} seats provisioned.",
-        company_id=tx.company_id,
-        payload={
-            "invoice_number": tx.invoice_number,
-            "order_id": tx.order_id,
-            "amount": tx.amount_cents / 100,
-            "seats_purchased": tx.seats_purchased
-        }
-    )
 
     sandbox_payment_id = f"pay_sandbox_{uuid.uuid4().hex[:12]}" if gateway_mode == "SANDBOX" else None
     sandbox_signature = _compute_sandbox_signature(order_id, sandbox_payment_id) if sandbox_payment_id else None
@@ -464,9 +467,8 @@ def verify_payment(
     if not tx:
         raise HTTPException(status_code=404, detail="Payment order not found")
 
-    # Enforce strict tenant ownership unless SUPER_ADMIN
-    if current_user.role not in ["SUPER_ADMIN", "PLATFORM_ADMIN"] and tx.company_id != current_user.company_id:
-        raise HTTPException(status_code=403, detail="Forbidden: cannot verify payment for another organisation")
+    # Enforce strict tenant ownership (supports Super Admin, Partner Admin for assigned clients, and Company Admin)
+    get_tenant_company_id(tx.company_id, current_user, db)
 
     if tx.provider == "RAZORPAY" and settings.RAZORPAY_KEY_SECRET:
         expected = hmac.new(
@@ -508,8 +510,11 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
         entity = event.get("payload", {}).get("payment", {}).get("entity", {})
         order_id = entity.get("order_id")
         payment_id = entity.get("id")
+        captured_amount = entity.get("amount")
         tx = db.query(PaymentTransaction).filter(PaymentTransaction.order_id == order_id).first()
         if tx and payment_id:
+            if captured_amount is not None and int(captured_amount) != int(tx.amount_cents):
+                raise HTTPException(status_code=400, detail="Captured payment amount mismatch")
             _fulfill_transaction(tx, payment_id, db, "razorpay-webhook@system")
     return {"status": "ok"}
 
@@ -523,6 +528,12 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     parts = dict(item.split("=", 1) for item in sig_header.split(",") if "=" in item)
     ts = parts.get("t", "")
     v1 = parts.get("v1", "")
+    try:
+        ts_int = int(ts)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid Stripe webhook timestamp")
+    if abs(int(datetime.utcnow().timestamp()) - ts_int) > 300:
+        raise HTTPException(status_code=400, detail="Stripe webhook timestamp outside 5-minute replay tolerance")
     signed_payload = f"{ts}.{raw_body.decode('utf-8')}".encode("utf-8")
     expected = hmac.new(settings.STRIPE_WEBHOOK_SECRET.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
     if not ts or not hmac.compare_digest(expected, v1):
@@ -533,8 +544,11 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
         obj = event.get("data", {}).get("object", {})
         order_id = obj.get("id")
         payment_id = obj.get("payment_intent") or obj.get("id")
+        amount_total = obj.get("amount_total")
         tx = db.query(PaymentTransaction).filter(PaymentTransaction.order_id == order_id).first()
         if tx and payment_id:
+            if amount_total is not None and int(amount_total) != int(tx.amount_cents):
+                raise HTTPException(status_code=400, detail="Stripe payment amount mismatch")
             _fulfill_transaction(tx, payment_id, db, "stripe-webhook@system")
     return {"status": "ok"}
 
@@ -550,8 +564,7 @@ def download_invoice_pdf(
     if not tx:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
-    if current_user.role not in ["SUPER_ADMIN", "PLATFORM_ADMIN"] and tx.company_id != current_user.company_id:
-        raise HTTPException(status_code=403, detail="Forbidden: cross-tenant invoice access denied")
+    get_tenant_company_id(tx.company_id, current_user, db)
 
     comp = db.query(Company).filter(Company.id == tx.company_id).first()
     buf = io.BytesIO()

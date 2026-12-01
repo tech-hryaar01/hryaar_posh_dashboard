@@ -197,6 +197,10 @@ async def upload_branding_logo(
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     ext = file.filename.split(".")[-1] if "." in file.filename else "png"
     clean_ext = ext.lower() if ext.lower() in ["png", "jpg", "jpeg", "svg", "webp"] else "png"
+    if clean_ext == "svg" or file.content_type == "image/svg+xml":
+        svg_text = content.decode("utf-8", errors="ignore").lower()
+        if "<script" in svg_text or "javascript:" in svg_text or "onload=" in svg_text or "onerror=" in svg_text:
+            raise HTTPException(status_code=400, detail="Unsafe SVG rejected: scripts and inline event handlers are prohibited.")
     filename = f"brand_{comp.slug}_{uuid.uuid4().hex[:8]}.{clean_ext}"
     filepath = os.path.join(settings.UPLOAD_DIR, filename)
 
@@ -955,7 +959,13 @@ async def client_upload_csv_roster(
     if not comp:
         raise HTTPException(status_code=404, detail="Company not found")
 
+    filename_clean = (file.filename or "").strip()
+    if not filename_clean.lower().endswith((".csv", ".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Unsupported roster format. Only .csv, .xlsx, and .xls files are allowed.")
+
     content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Roster file exceeds maximum allowed size of 10MB.")
     try:
         text_content = content.decode("utf-8-sig")
     except Exception:

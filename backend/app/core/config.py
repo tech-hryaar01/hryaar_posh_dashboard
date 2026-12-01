@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: Optional[str] = None
     STRIPE_WEBHOOK_SECRET: Optional[str] = None
     PAYMENT_CURRENCY: str = "INR"
+    ALLOW_SANDBOX_PAYMENTS: bool = os.getenv("ALLOW_SANDBOX_PAYMENTS", "true").lower() in ("true", "1")
 
     # Allowed CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [
