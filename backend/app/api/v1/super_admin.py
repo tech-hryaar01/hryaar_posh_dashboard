@@ -1075,6 +1075,29 @@ def update_service_request_status(
     comp_name = comp.name if comp else req.company_id
 
     ingested_count = 0
+    credits_granted = 0
+    # Auto-grant user credits if Super Admin approves a CREDIT_APPROVAL_REQUEST (idempotent)
+    if (
+        payload.status in ["APPROVED", "COMPLETED"]
+        and old_status not in ["APPROVED", "COMPLETED"]
+        and req.request_type == "CREDIT_APPROVAL_REQUEST"
+        and (req.row_count or 0) > 0
+    ):
+        locked_comp = db.query(Company).filter(Company.id == req.company_id).with_for_update().first()
+        if locked_comp:
+            prev_quota = locked_comp.assigned_seat_quota or 0
+            locked_comp.assigned_seat_quota = prev_quota + int(req.row_count)
+            credits_granted = int(req.row_count)
+            db.add(AuditLog(
+                company_id=locked_comp.id,
+                actor_user_id=admin.id,
+                user_email=admin.email,
+                action="USER_CREDITS_APPROVED",
+                entity_type="Company",
+                entity_id=locked_comp.id,
+                details=f"Super Admin approved +{credits_granted} user credits for {locked_comp.name} (quota: {prev_quota} -> {locked_comp.assigned_seat_quota})."
+            ))
+
     # Auto-ingest CSV employees if approved
     if payload.auto_ingest and payload.status in ["APPROVED", "COMPLETED"] and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
         try:
@@ -1096,17 +1119,23 @@ def update_service_request_status(
             req.admin_notes = f"{req.admin_notes or ''} [Ingest error: {e}]"
 
     # Dispatch Realtime push update to Client
+    extra_msg = ""
+    if credits_granted > 0:
+        extra_msg = f" +{credits_granted} user credits added to your account."
+    elif ingested_count > 0:
+        extra_msg = f" {ingested_count} employees enrolled."
     publish_realtime_event(
         db=db,
         event_type="SERVICE_REQUEST_UPDATED",
         title=f"Request {payload.status}: {req.title}",
-        message=f"Super Admin updated request status from {old_status} to {payload.status}. {f'{ingested_count} employees enrolled.' if ingested_count > 0 else ''}",
+        message=f"Super Admin updated request status from {old_status} to {payload.status}.{extra_msg}",
         company_id=req.company_id,
         user_id=admin.id,
         payload={
             "request_id": req.id,
             "status": req.status,
             "ingested_count": ingested_count,
+            "credits_granted": credits_granted,
             "admin_notes": req.admin_notes
         }
     )
@@ -1119,5 +1148,6 @@ def update_service_request_status(
         "request_id": req.id,
         "new_status": req.status,
         "ingested_count": ingested_count,
+        "credits_granted": credits_granted,
         "message": f"Successfully updated request to {payload.status}."
     }

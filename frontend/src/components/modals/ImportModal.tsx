@@ -80,10 +80,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </div>
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Platform Data Ingestion
+              Add Employees via Roster Upload
             </div>
             <h3 className="text-base font-semibold text-slate-900">
-              Import Leap10x Training Data (CSV)
+              Add Employees — Upload CSV / Excel Roster
             </h3>
           </div>
         </div>

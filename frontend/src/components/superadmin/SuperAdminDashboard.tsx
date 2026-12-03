@@ -685,10 +685,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                 setIsImportCsvOpen(true);
               }}
               className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition-colors cursor-pointer hidden sm:flex items-center gap-1.5"
-              title="Import Leap10x CSV training roster into a client organisation"
+              title="Add employees by uploading a CSV or Excel roster"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-slate-500" />
-              <span>Import CSV</span>
+              <span>Add Employees</span>
             </button>
 
             <button

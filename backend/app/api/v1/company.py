@@ -908,6 +908,80 @@ class CorporateConcernPayload(BaseModel):
     description: str
 
 
+class CreditApprovalRequestPayload(BaseModel):
+    requested_credits: int
+    message: str
+    company_id: Optional[str] = None
+
+
+@router.post("/credits/request")
+def request_more_user_credits(
+    payload: CreditApprovalRequestPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_company_admin)
+):
+    """
+    Client notice/message to Super Admin requesting approval for additional user credits (seats).
+    """
+    if payload.requested_credits < 1 or payload.requested_credits > 100000:
+        raise HTTPException(status_code=400, detail="Requested user credits must be between 1 and 100,000.")
+    msg = (payload.message or "").strip()
+    if len(msg) < 5:
+        raise HTTPException(status_code=400, detail="Please include a short notice/message for the Super Admin.")
+
+    tenant_id = get_tenant_company_id(payload.company_id, current_user, db)
+    comp = db.query(Company).filter(Company.id == tenant_id).first()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Company not found")
+
+    used = db.query(Employee).filter(Employee.company_id == tenant_id).count()
+    quota = comp.assigned_seat_quota or 1500
+
+    service_req = ClientServiceRequest(
+        company_id=tenant_id,
+        submitted_by_user_id=current_user.id,
+        request_type="CREDIT_APPROVAL_REQUEST",
+        title=f"User Credit Approval Request (+{payload.requested_credits} Users)",
+        description=msg,
+        category="BILLING",
+        priority="HIGH",
+        row_count=payload.requested_credits,
+        status="PENDING",
+        payload_json=json.dumps({
+            "requested_credits": payload.requested_credits,
+            "current_quota": quota,
+            "current_used": used,
+            "requested_by": current_user.email,
+        })
+    )
+    db.add(service_req)
+    db.add(AuditLog(
+        company_id=tenant_id,
+        actor_user_id=current_user.id,
+        user_email=current_user.email,
+        action="CREDIT_APPROVAL_REQUESTED",
+        details=f"Requested +{payload.requested_credits} additional user credits from Super Admin: {msg[:120]}"
+    ))
+    publish_realtime_event(
+        db=db,
+        event_type="CREDIT_APPROVAL_REQUESTED",
+        title=f"Credit Approval Notice: {comp.name}",
+        message=f"{comp.name} requested +{payload.requested_credits} user credits. Notice: {msg[:100]}",
+        company_id=comp.id,
+        user_id=current_user.id,
+        payload={"request_id": service_req.id, "requested_credits": payload.requested_credits}
+    )
+    db.commit()
+    db.refresh(service_req)
+
+    return {
+        "status": "success",
+        "request_id": service_req.id,
+        "requested_credits": payload.requested_credits,
+        "message": f"Notice sent to Super Admin for +{payload.requested_credits} user credits. You will be notified once approved."
+    }
+
+
 @router.get("/service-requests")
 def list_client_service_requests(
     company_id: Optional[str] = None,

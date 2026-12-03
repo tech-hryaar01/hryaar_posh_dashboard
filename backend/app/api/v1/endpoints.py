@@ -355,24 +355,69 @@ def get_webinars(
     tenant_id = get_tenant_company_id(company_id, current_user, db)
     return db.query(Webinar).filter(Webinar.company_id == tenant_id).order_by(Webinar.session_time.desc()).all()
 
+def _dispatch_n8n_mail_webhook(webhook_url: Optional[str], event_payload: dict) -> dict:
+    """Dispatches structured Mail-to-List payload to an n8n webhook URL if configured."""
+    target_url = (webhook_url or settings.N8N_MAIL_WEBHOOK_URL or "").strip()
+    if not target_url:
+        return {"n8n_dispatched": False, "n8n_status": "NOT_CONFIGURED", "n8n_webhook_url": None}
+    if not (target_url.startswith("https://") or target_url.startswith("http://localhost") or target_url.startswith("http://127.0.0.1")):
+        return {"n8n_dispatched": False, "n8n_status": "INVALID_URL_SCHEME", "n8n_webhook_url": target_url}
+    try:
+        import httpx
+        resp = httpx.post(target_url, json=event_payload, timeout=8.0)
+        return {
+            "n8n_dispatched": resp.status_code < 400,
+            "n8n_status": f"HTTP_{resp.status_code}",
+            "n8n_webhook_url": target_url,
+        }
+    except Exception as exc:
+        return {"n8n_dispatched": False, "n8n_status": f"ERROR: {str(exc)[:120]}", "n8n_webhook_url": target_url}
+
+
 @router.post("/dashboard/webinars/{webinar_id}/mail-all")
 def mail_all_webinar_attendees(
     webinar_id: str,
+    payload: Optional[dict] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("company.training.assign"))
 ):
     """
     Sends webinar broadcast email with joining link and calendar invite
-    to all employees/learners whose emails were imported from the CSV roster.
+    to all employees/learners whose emails were imported from the CSV roster,
+    and optionally triggers an n8n Mail-to-List webhook.
     """
     tenant_id = get_tenant_company_id(None, current_user, db)
     webinar = db.query(Webinar).filter(Webinar.id == webinar_id, Webinar.company_id == tenant_id).first()
     if not webinar:
         raise HTTPException(status_code=404, detail="Webinar session not found")
 
-    # Fetch all employee emails from CSV roster
+    comp = db.query(Company).filter(Company.id == tenant_id).first()
     employees = db.query(Employee).filter(Employee.company_id == tenant_id).all()
     recipient_count = len(employees)
+
+    n8n_url = (payload or {}).get("n8n_webhook_url")
+    n8n_result = _dispatch_n8n_mail_webhook(
+        n8n_url,
+        {
+            "event": "WEBINAR_MAIL_TO_LIST",
+            "company_id": tenant_id,
+            "company_name": comp.name if comp else tenant_id,
+            "webinar": {
+                "id": webinar.id,
+                "title": webinar.title,
+                "speaker": webinar.speaker,
+                "session_time": webinar.session_time.isoformat() if webinar.session_time else None,
+                "meeting_url": webinar.meeting_url,
+            },
+            "recipient_count": recipient_count,
+            "recipients": [
+                {"name": f"{e.first_name} {e.last_name}".strip(), "email": e.email, "department": e.department}
+                for e in employees if e.email
+            ],
+            "triggered_by": current_user.email,
+            "triggered_at": datetime.utcnow().isoformat() + "Z",
+        },
+    )
 
     webinar.last_broadcast_email_sent_at = datetime.utcnow()
     webinar.total_emails_dispatched = (webinar.total_emails_dispatched or 0) + recipient_count
@@ -382,7 +427,7 @@ def mail_all_webinar_attendees(
         actor_user_id=current_user.id,
         user_email=current_user.email,
         action="WEBINAR_MAIL_ALL_SENT",
-        details=f"Dispatched live webinar invitations for '{webinar.title}' to {recipient_count} employees from CSV roster."
+        details=f"Dispatched live webinar invitations for '{webinar.title}' to {recipient_count} employees (n8n: {n8n_result['n8n_status']})."
     )
     db.add(audit)
     db.commit()
@@ -397,7 +442,8 @@ def mail_all_webinar_attendees(
         "sample_recipients": sample_emails,
         "sent_at": webinar.last_broadcast_email_sent_at.isoformat(),
         "total_dispatched_to_date": webinar.total_emails_dispatched,
-        "message": f"Successfully queued and sent invitation emails to all {recipient_count} employees from the CSV roster."
+        "n8n": n8n_result,
+        "message": f"Successfully queued and sent invitation emails to all {recipient_count} employees from the roster."
     }
 
 @router.post("/dashboard/webinars/{webinar_id}/trigger-reminders")
@@ -408,20 +454,45 @@ def trigger_webinar_reminders(
     current_user: User = Depends(require_permission("company.training.assign"))
 ):
     """
-    Triggers or schedules automated reminder emails:
-    - 7 Days Before the webinar
-    - 2 Days Before the webinar
+    Triggers or schedules automated reminder emails (7 Days / 2 Days Before)
+    and dispatches to n8n Mail-to-List webhook if configured.
     """
     tenant_id = get_tenant_company_id(None, current_user, db)
     webinar = db.query(Webinar).filter(Webinar.id == webinar_id, Webinar.company_id == tenant_id).first()
     if not webinar:
         raise HTTPException(status_code=404, detail="Webinar session not found")
 
+    comp = db.query(Company).filter(Company.id == tenant_id).first()
     reminder_type = payload.get("reminder_type", "7_DAYS") # 7_DAYS or 2_DAYS
     auto_schedule = payload.get("auto_schedule", True)
+    n8n_url = payload.get("n8n_webhook_url")
 
     employees = db.query(Employee).filter(Employee.company_id == tenant_id).all()
     recipient_count = len(employees)
+
+    n8n_result = _dispatch_n8n_mail_webhook(
+        n8n_url,
+        {
+            "event": "WEBINAR_REMINDER_MAIL_TO_LIST",
+            "reminder_type": reminder_type,
+            "company_id": tenant_id,
+            "company_name": comp.name if comp else tenant_id,
+            "webinar": {
+                "id": webinar.id,
+                "title": webinar.title,
+                "speaker": webinar.speaker,
+                "session_time": webinar.session_time.isoformat() if webinar.session_time else None,
+                "meeting_url": webinar.meeting_url,
+            },
+            "recipient_count": recipient_count,
+            "recipients": [
+                {"name": f"{e.first_name} {e.last_name}".strip(), "email": e.email, "department": e.department}
+                for e in employees if e.email
+            ],
+            "triggered_by": current_user.email,
+            "triggered_at": datetime.utcnow().isoformat() + "Z",
+        },
+    )
 
     now = datetime.utcnow()
     if reminder_type == "7_DAYS":
@@ -438,7 +509,7 @@ def trigger_webinar_reminders(
         actor_user_id=current_user.id,
         user_email=current_user.email,
         action="WEBINAR_REMINDER_DISPATCHED",
-        details=f"Dispatched {reminder_type.replace('_', ' ')} reminder for '{webinar.title}' to {recipient_count} employees."
+        details=f"Dispatched {reminder_type.replace('_', ' ')} reminder for '{webinar.title}' to {recipient_count} employees (n8n: {n8n_result['n8n_status']})."
     )
     db.add(audit)
     db.commit()
@@ -453,6 +524,7 @@ def trigger_webinar_reminders(
         "reminder_7d_sent_at": webinar.reminder_7d_sent_at.isoformat() if webinar.reminder_7d_sent_at else None,
         "reminder_2d_sent_at": webinar.reminder_2d_sent_at.isoformat() if webinar.reminder_2d_sent_at else None,
         "recipients_count": recipient_count,
+        "n8n": n8n_result,
         "dispatched_at": now.isoformat(),
         "message": f"Successfully triggered {reminder_type.replace('_', ' ')} automated reminder to all {recipient_count} employees."
     }

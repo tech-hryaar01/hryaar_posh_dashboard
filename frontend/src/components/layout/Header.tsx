@@ -170,14 +170,14 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        {/* Import CSV Action (Platform Admin Only) */}
+        {/* Add Employees Action (Prompts CSV / Excel Roster Upload) */}
         {onImportClick && (
           <button
             onClick={onImportClick}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
-            <span>Import CSV</span>
+            <span>Add Employees</span>
           </button>
         )}
 

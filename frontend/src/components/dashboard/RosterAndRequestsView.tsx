@@ -48,6 +48,13 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState<boolean>(false);
 
+  // Credit Approval Notice to Super Admin State
+  const [isCreditNoticeModalOpen, setIsCreditNoticeModalOpen] = useState<boolean>(false);
+  const [requestedCredits, setRequestedCredits] = useState<number>(50);
+  const [creditNoticeMessage, setCreditNoticeMessage] = useState<string>('');
+  const [submittingCreditNotice, setSubmittingCreditNotice] = useState<boolean>(false);
+  const [creditNoticeFeedback, setCreditNoticeFeedback] = useState<string | null>(null);
+
   // CSV Upload State
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvNotes, setCsvNotes] = useState<string>('');
@@ -292,6 +299,16 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <button
+              onClick={() => {
+                setCreditNoticeFeedback(null);
+                setIsCreditNoticeModalOpen(true);
+              }}
+              className="px-4 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl text-xs font-bold shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+            >
+              <Send className="w-4 h-4" />
+              <span>Request Credits (Notify Super Admin)</span>
+            </button>
             <button
               onClick={() => setIsRazorpayModalOpen(true)}
               className="px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
@@ -869,6 +886,101 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           if (onRefreshData) onRefreshData();
         }}
       />
+
+      {/* Credit Approval Notice Modal (Send Notice/Message to Super Admin) */}
+      {isCreditNoticeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Request Additional User Credits</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Send a notice/message directly to the Super Admin for credit approval.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreditNoticeModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Additional User Credits Needed
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100000}
+                  value={requestedCredits}
+                  onChange={(e) => setRequestedCredits(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Notice / Message to Super Admin
+                </label>
+                <textarea
+                  rows={3}
+                  value={creditNoticeMessage}
+                  onChange={(e) => setCreditNoticeMessage(e.target.value)}
+                  placeholder="e.g. We are onboarding 50 new employees next week and need additional user credits approved."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {creditNoticeFeedback && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{creditNoticeFeedback}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsCreditNoticeModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingCreditNotice || creditNoticeMessage.trim().length < 5}
+                onClick={async () => {
+                  setSubmittingCreditNotice(true);
+                  setCreditNoticeFeedback(null);
+                  try {
+                    const res = await apiClient.post('/company/credits/request', {
+                      company_id: companyId,
+                      requested_credits: requestedCredits,
+                      message: creditNoticeMessage.trim(),
+                    });
+                    setCreditNoticeFeedback(res.data?.message || 'Notice sent to Super Admin!');
+                    setCreditNoticeMessage('');
+                    fetchCreditsAndRequests();
+                    setTimeout(() => setIsCreditNoticeModalOpen(false), 1800);
+                  } catch (err: any) {
+                    alert(err.response?.data?.detail || 'Failed to send credit request notice');
+                  } finally {
+                    setSubmittingCreditNotice(false);
+                  }
+                }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {submittingCreditNotice ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                <span>{submittingCreditNotice ? 'Sending...' : 'Send Notice to Super Admin'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

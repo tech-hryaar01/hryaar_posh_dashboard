@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Video,
   Calendar,
@@ -14,8 +14,7 @@ import {
   RefreshCw,
   FileSpreadsheet,
   Check,
-  Shield,
-  Sparkles,
+  Workflow,
   X
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
@@ -57,17 +56,45 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
 
-  const formatSessionTime = (isoString: string) => {
-    return formatDateTimeShort(isoString);
+  // n8n Mail-to-List webhook URLs (persisted in localStorage per box)
+  const [n8nWebinarWebhook, setN8nWebinarWebhook] = useState<string>('');
+  const [n8nReminderWebhook, setN8nReminderWebhook] = useState<string>('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setN8nWebinarWebhook(window.localStorage.getItem('hryaar_n8n_webinar_webhook') || '');
+      setN8nReminderWebhook(window.localStorage.getItem('hryaar_n8n_reminder_webhook') || '');
+    }
+  }, []);
+
+  const updateWebinarWebhook = (val: string) => {
+    setN8nWebinarWebhook(val);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('hryaar_n8n_webinar_webhook', val);
+    }
   };
+
+  const updateReminderWebhook = (val: string) => {
+    setN8nReminderWebhook(val);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('hryaar_n8n_reminder_webhook', val);
+    }
+  };
+
+  const formatSessionTime = (isoString: string) => formatDateTimeShort(isoString);
 
   const handleBroadcastMailAll = async (webinar: Webinar) => {
     setIsBroadcasting(true);
     setBroadcastSuccessMessage(null);
     try {
-      const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`);
+      const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`, {
+        n8n_webhook_url: n8nWebinarWebhook.trim() || undefined,
+      });
+      const n8nNote = res.data?.n8n?.n8n_dispatched
+        ? ' • n8n Mail-to-List workflow triggered!'
+        : '';
       setBroadcastSuccessMessage(
-        `Successfully dispatched invitations to all ${res.data.recipients_count || totalEmployees} employees from the CSV roster.`
+        `Successfully dispatched invitations to all ${res.data.recipients_count || totalEmployees} employees.${n8nNote}`
       );
       setTimeout(() => {
         setSelectedWebinarForBroadcast(null);
@@ -87,9 +114,13 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       const res = await apiClient.post(`/dashboard/webinars/${webinarId}/trigger-reminders`, {
         reminder_type: reminderType,
         auto_schedule: true,
+        n8n_webhook_url: n8nReminderWebhook.trim() || undefined,
       });
+      const n8nNote = res.data?.n8n?.n8n_dispatched
+        ? ' via n8n Mail-to-List'
+        : '';
       setReminderToast(
-        `${reminderType === '7_DAYS' ? '7-Day' : '2-Day'} auto-reminder email sent to all ${res.data.recipients_dispatched || totalEmployees} employees!`
+        `${reminderType === '7_DAYS' ? '7-Day' : '2-Day'} reminder dispatched to ${res.data.recipients_count || totalEmployees} employees${n8nNote}!`
       );
       setTimeout(() => setReminderToast(null), 4000);
       onRefresh();
@@ -101,32 +132,27 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   };
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-6">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-slate-100 gap-4">
+    <section className="space-y-6">
+      {/* Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
+          <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200/60">
-              Interactive Sessions
+              Interactive Sessions &amp; n8n Automation
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Live Sensitization Webinars & Roster Mail
+            Live Sensitization Webinars &amp; Automated Reminders
           </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl font-medium leading-relaxed">
-            Statutory workshops conducted under Section 19 of the Sexual Harassment of Women at Workplace Act 2013.
-          </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="px-3.5 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>CSV Active: {totalEmployees.toLocaleString()} Learners</span>
-          </div>
+        <div className="px-3.5 py-2 bg-white border border-slate-200/80 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-2 shrink-0 whitespace-nowrap shadow-xs">
+          <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>Active Roster: {totalEmployees.toLocaleString()} Employees</span>
         </div>
       </div>
 
-      {/* Reminder Notification Toast */}
+      {/* Reminder Toast */}
       {reminderToast && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-3 shadow-xs">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -134,268 +160,299 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
         </div>
       )}
 
-      {/* Webinars List */}
-      <div className="space-y-5">
-        {webinars && webinars.length > 0 ? (
-          webinars.map((webinar, idx) => {
-            const hasSent7d = !!webinar.reminder_7d_sent_at;
-            const hasSent2d = !!webinar.reminder_2d_sent_at;
+      {/* SIDE-BY-SIDE 2-BOX GRID: WEBINARS (LEFT) + REMINDERS (RIGHT) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* LEFT BOX: LIVE WEBINARS + n8n MAIL-TO-LIST */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-5">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                <Video className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Live Webinars</h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Statutory PoSH workshops &amp; roster invitations
+                </p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
+              {webinars?.length || 0} Scheduled
+            </span>
+          </div>
 
-            return (
-              <div
-                key={webinar.id}
-                className="bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200/80 hover:border-blue-400/50 p-5 sm:p-6 transition-all shadow-xs hover:shadow-md space-y-5"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                  {/* Left Column: Webinar Metadata */}
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-                      <span className="font-bold text-blue-700 bg-blue-50 border border-blue-200/60 rounded-md px-2 py-0.5 text-[11px]">
-                        Session {idx + 1}
-                      </span>
-                      <span>&bull;</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        {webinar.duration_minutes} Minutes
-                      </span>
-                      <span>&bull;</span>
-                      <span className="flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                        {webinar.attendees_count} Attendees
-                      </span>
-                    </div>
+          {/* n8n Mail-to-List Integration Box (Webinars) */}
+          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
+                <Workflow className="w-4 h-4 text-orange-600" />
+                <span>n8n Mail-to-List Integration (Webinars)</span>
+              </div>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${n8nWebinarWebhook.trim() ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}`}>
+                {n8nWebinarWebhook.trim() ? 'Webhook Linked' : 'Ready to Connect'}
+              </span>
+            </div>
+            <input
+              type="url"
+              value={n8nWebinarWebhook}
+              onChange={(e) => updateWebinarWebhook(e.target.value)}
+              placeholder="https://your-n8n-instance.com/webhook/webinar-mail-to-list"
+              className="w-full px-3 py-2 bg-white border border-orange-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+            />
+            <p className="text-[11px] text-orange-800/80">
+              Dispatches full employee email list &amp; webinar join link directly to your n8n mail workflow.
+            </p>
+          </div>
 
-                    <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-                      {webinar.title}
-                    </h3>
-
-                    <div className="flex flex-wrap items-center gap-y-1 gap-x-5 text-xs text-slate-600 font-medium">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-blue-600" />
-                        <span className="text-slate-900 font-semibold">
+          {/* Webinar Cards */}
+          <div className="space-y-4">
+            {webinars && webinars.length > 0 ? (
+              webinars.map((webinar, idx) => (
+                <div
+                  key={webinar.id}
+                  className="p-4 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-200/80 hover:border-blue-300 transition-all space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500">
+                        <span className="font-bold text-blue-700 bg-blue-50 border border-blue-200/60 rounded px-1.5 py-0.5">
+                          Session {idx + 1}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> {webinar.duration_minutes}m
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Users className="w-3 h-3" /> {webinar.attendees_count}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900">{webinar.title}</h4>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                        <span className="flex items-center gap-1 font-semibold text-slate-800">
+                          <Calendar className="w-3.5 h-3.5 text-blue-600" />
                           {formatSessionTime(webinar.session_time)}
                         </span>
+                        <span>Speaker: <strong className="text-slate-800">{webinar.speaker}</strong></span>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-slate-500">Speaker:</span>
-                        <span className="text-slate-800 font-semibold">{webinar.speaker}</span>
-                      </div>
-                      {webinar.meeting_url && (
-                        <a
-                          href={webinar.meeting_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 underline font-semibold"
-                        >
-                          <span>Join Link</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
                     </div>
-
-                    {/* Broadcast Log */}
-                    {webinar.last_broadcast_email_sent_at && (
-                      <div className="text-xs text-emerald-700 flex items-center gap-1.5 pt-1">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>
-                          Broadcast sent on {formatDate(webinar.last_broadcast_email_sent_at)} &bull;{' '}
-                          {webinar.total_emails_dispatched || totalEmployees} invites logged
-                        </span>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Right Column: Mail All Action */}
-                  <div className="shrink-0 flex items-center">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                    {webinar.meeting_url ? (
+                      <a
+                        href={webinar.meeting_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 underline font-semibold"
+                      >
+                        <span>Join Link</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">No join link set</span>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setSelectedWebinarForBroadcast(webinar)}
-                      className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
                     >
-                      <Mail className="w-4 h-4" />
-                      <span>Mail All (from CSV)</span>
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Mail to List (n8n)</span>
                     </button>
                   </div>
+
+                  {webinar.last_broadcast_email_sent_at && (
+                    <div className="text-[11px] text-emerald-700 flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>
+                        Last broadcast: {formatDate(webinar.last_broadcast_email_sent_at)} &bull;{' '}
+                        {webinar.total_emails_dispatched || totalEmployees} sent
+                      </span>
+                    </div>
+                  )}
                 </div>
-
-                {/* Auto Reminders (7-day and 2-day) */}
-                <div className="pt-4 border-t border-slate-200/80 space-y-3">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                    <div className="flex items-center gap-2">
-                      <BellRing className="w-4 h-4 text-amber-500" />
-                      <span>Automated Reminders (CSV Contacts)</span>
-                    </div>
-                    <span className="text-[11px] text-slate-400 font-normal">
-                      7-Day & 2-Day Prior Mailers
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {/* 7 Days Reminder Row */}
-                    <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between shadow-xs">
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                          <span>7 Days Prior Reminder</span>
-                          {hasSent7d ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200/60">
-                              Dispatched
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full border border-amber-200/60">
-                              Armed
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          {hasSent7d
-                            ? `Sent on ${formatDate(webinar.reminder_7d_sent_at)}`
-                            : 'Scheduled 7 days before session date'}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={actionLoadingId === `${webinar.id}-7_DAYS`}
-                        onClick={() => handleTriggerReminder(webinar.id, '7_DAYS')}
-                        className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                      >
-                        {actionLoadingId === `${webinar.id}-7_DAYS` ? (
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                        ) : (
-                          <Send className="w-3.5 h-3.5 text-blue-600" />
-                        )}
-                        <span>{hasSent7d ? 'Re-Mail All' : 'Mail Now'}</span>
-                      </button>
-                    </div>
-
-                    {/* 2 Days Reminder Row */}
-                    <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between shadow-xs">
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                          <span>2 Days Prior Reminder</span>
-                          {hasSent2d ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200/60">
-                              Dispatched
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full border border-amber-200/60">
-                              Armed
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          {hasSent2d
-                            ? `Sent on ${formatDate(webinar.reminder_2d_sent_at)}`
-                            : 'Scheduled 48 hours before session date'}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={actionLoadingId === `${webinar.id}-2_DAYS`}
-                        onClick={() => handleTriggerReminder(webinar.id, '2_DAYS')}
-                        className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                      >
-                        {actionLoadingId === `${webinar.id}-2_DAYS` ? (
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                        ) : (
-                          <Send className="w-3.5 h-3.5 text-blue-600" />
-                        )}
-                        <span>{hasSent2d ? 'Re-Mail All' : 'Mail Now'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              ))
+            ) : (
+              <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                No upcoming webinars scheduled for {companyName}.
               </div>
-            );
-          })
-        ) : (
-          <div className="p-8 text-center text-slate-400 font-medium text-sm">
-            No live sensitization webinars currently recorded for {companyName}.
+            )}
           </div>
-        )}
+        </div>
+
+        {/* RIGHT BOX: AUTOMATED REMINDERS + n8n MAIL-TO-LIST */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-5">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
+                <BellRing className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Automated Reminders</h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  7-Day &amp; 2-Day prior reminder mailers to employee list
+                </p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
+              Auto-Armed
+            </span>
+          </div>
+
+          {/* n8n Mail-to-List Integration Box (Reminders) */}
+          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
+                <Workflow className="w-4 h-4 text-orange-600" />
+                <span>n8n Mail-to-List Integration (Reminders)</span>
+              </div>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${n8nReminderWebhook.trim() ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}`}>
+                {n8nReminderWebhook.trim() ? 'Webhook Linked' : 'Ready to Connect'}
+              </span>
+            </div>
+            <input
+              type="url"
+              value={n8nReminderWebhook}
+              onChange={(e) => updateReminderWebhook(e.target.value)}
+              placeholder="https://your-n8n-instance.com/webhook/reminder-mail-to-list"
+              className="w-full px-3 py-2 bg-white border border-orange-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+            />
+            <p className="text-[11px] text-orange-800/80">
+              Routes 7-day and 2-day compliance reminders to your n8n mail-to-list automation.
+            </p>
+          </div>
+
+          {/* Reminder Controls per Webinar */}
+          <div className="space-y-4">
+            {webinars && webinars.length > 0 ? (
+              webinars.map((webinar, idx) => {
+                const hasSent7d = !!webinar.reminder_7d_sent_at;
+                const hasSent2d = !!webinar.reminder_2d_sent_at;
+
+                return (
+                  <div
+                    key={`rem-${webinar.id}`}
+                    className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold text-slate-800 truncate">
+                        Session {idx + 1}: {webinar.title}
+                      </h4>
+                      <span className="text-[11px] text-slate-500 shrink-0">
+                        {formatDate(webinar.session_time)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {/* 7-Day Reminder */}
+                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between gap-3">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                            <span>7 Days Prior Reminder</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasSent7d ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-amber-50 text-amber-700 border-amber-200/60'}`}>
+                              {hasSent7d ? 'Dispatched' : 'Armed'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {hasSent7d ? `Sent on ${formatDate(webinar.reminder_7d_sent_at)}` : 'Triggers 7 days before session'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={actionLoadingId === `${webinar.id}-7_DAYS`}
+                          onClick={() => handleTriggerReminder(webinar.id, '7_DAYS')}
+                          className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                        >
+                          {actionLoadingId === `${webinar.id}-7_DAYS` ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                          <span>Send Now</span>
+                        </button>
+                      </div>
+
+                      {/* 2-Day Reminder */}
+                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between gap-3">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                            <span>2 Days Prior Reminder</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasSent2d ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-amber-50 text-amber-700 border-amber-200/60'}`}>
+                              {hasSent2d ? 'Dispatched' : 'Armed'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {hasSent2d ? `Sent on ${formatDate(webinar.reminder_2d_sent_at)}` : 'Triggers 2 days before session'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={actionLoadingId === `${webinar.id}-2_DAYS`}
+                          onClick={() => handleTriggerReminder(webinar.id, '2_DAYS')}
+                          className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                        >
+                          {actionLoadingId === `${webinar.id}-2_DAYS` ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                          <span>Send Now</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                Reminder triggers will appear once webinars are scheduled.
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Broadcast Modal */}
+      {/* Broadcast Confirmation Modal */}
       {selectedWebinarForBroadcast && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
-                  Statutory Broadcast
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 mt-0.5">
-                  Dispatch Webinar Invitations
-                </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Confirm Mail-to-List Dispatch</h3>
+                  <p className="text-xs text-slate-500">{selectedWebinarForBroadcast.title}</p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedWebinarForBroadcast(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Target Session Card */}
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-1">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Target Session
-              </div>
-              <div className="font-bold text-slate-900 text-base">
-                {selectedWebinarForBroadcast.title}
-              </div>
-              <div className="text-xs text-slate-600 font-medium flex items-center gap-2 pt-1">
-                <span>{formatSessionTime(selectedWebinarForBroadcast.session_time)}</span>
-                <span>&bull;</span>
-                <span>Speaker: {selectedWebinarForBroadcast.speaker}</span>
-              </div>
-            </div>
-
-            {/* Roster Target Details */}
-            <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-700 font-semibold">
-                  Recipient Roster: CSV Employee List
-                </span>
-                <span className="font-bold text-blue-700">
-                  {totalEmployees.toLocaleString()} Recipients
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                Direct statutory email dispatch with calendar invitation (.ics) and personalized attendance tokens.
-              </p>
-            </div>
-
-            {/* Email Preview */}
-            <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 text-xs space-y-1.5 text-slate-600">
-              <div className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">
-                Preview Template
-              </div>
-              <div>
-                <strong className="text-slate-900">Subject:</strong> Mandatory PoSH Sensitization: {selectedWebinarForBroadcast.title}
-              </div>
-              <div>
-                <strong className="text-slate-900">Direct Join URL:</strong> {selectedWebinarForBroadcast.meeting_url || 'https://meet.google.com/hryaar-live-posh'}
-              </div>
-              <div className="text-[11px] text-slate-500 italic pt-1.5 border-t border-slate-200">
-                &ldquo;Under Section 19 of the PoSH Act 2013, attendance in this live session is mandated for annual compliance certification...&rdquo;
-              </div>
-            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This will send webinar invitations to all <strong>{totalEmployees.toLocaleString()}</strong> employees in{' '}
+              <strong>{companyName}</strong>
+              {n8nWebinarWebhook.trim() ? ' and trigger your connected n8n Mail-to-List webhook.' : '.'}
+            </p>
 
             {broadcastSuccessMessage && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold rounded-xl flex items-center gap-2">
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>{broadcastSuccessMessage}</span>
               </div>
             )}
 
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setSelectedWebinarForBroadcast(null)}
-                className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
               >
                 Cancel
               </button>
@@ -403,19 +460,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                 type="button"
                 disabled={isBroadcasting}
                 onClick={() => handleBroadcastMailAll(selectedWebinarForBroadcast)}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                {isBroadcasting ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Dispatching...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4" />
-                    <span>Dispatch All ({totalEmployees.toLocaleString()})</span>
-                  </>
-                )}
+                {isBroadcasting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                <span>{isBroadcasting ? 'Dispatching...' : 'Send Mail to List'}</span>
               </button>
             </div>
           </div>
