@@ -358,22 +358,21 @@ def get_webinars(
     return db.query(Webinar).filter(Webinar.company_id == tenant_id).order_by(Webinar.session_time.desc()).all()
 
 def _dispatch_n8n_mail_webhook(webhook_url: Optional[str], event_payload: dict) -> dict:
-    """Dispatches structured Mail-to-List payload to an n8n webhook URL if configured."""
+    """Dispatches structured Mail-to-List payload to the backend-configured n8n webhook URL."""
     target_url = (webhook_url or settings.N8N_MAIL_WEBHOOK_URL or "").strip()
     if not target_url:
-        return {"n8n_dispatched": False, "n8n_status": "NOT_CONFIGURED", "n8n_webhook_url": None}
+        return {"n8n_dispatched": False, "n8n_status": "NOT_CONFIGURED"}
     if not (target_url.startswith("https://") or target_url.startswith("http://localhost") or target_url.startswith("http://127.0.0.1")):
-        return {"n8n_dispatched": False, "n8n_status": "INVALID_URL_SCHEME", "n8n_webhook_url": target_url}
+        return {"n8n_dispatched": False, "n8n_status": "INVALID_URL_SCHEME"}
     try:
         import httpx
-        resp = httpx.post(target_url, json=event_payload, timeout=8.0)
+        resp = httpx.post(target_url, json=event_payload, timeout=10.0)
         return {
             "n8n_dispatched": resp.status_code < 400,
             "n8n_status": f"HTTP_{resp.status_code}",
-            "n8n_webhook_url": target_url,
         }
     except Exception as exc:
-        return {"n8n_dispatched": False, "n8n_status": f"ERROR: {str(exc)[:120]}", "n8n_webhook_url": target_url}
+        return {"n8n_dispatched": False, "n8n_status": f"ERROR: {str(exc)[:120]}"}
 
 
 @router.post("/dashboard/webinars/{webinar_id}/mail-all")
@@ -384,9 +383,8 @@ def mail_all_webinar_attendees(
     current_user: User = Depends(require_permission("company.training.assign"))
 ):
     """
-    Sends webinar broadcast email with joining link and calendar invite
-    to all employees/learners whose emails were imported from the CSV roster,
-    and optionally triggers an n8n Mail-to-List webhook.
+    Sends webinar broadcast email to all ACTIVE employees with non-empty emails
+    belonging to the authenticated company via the backend-configured n8n webhook.
     """
     tenant_id = get_tenant_company_id(None, current_user, db)
     webinar = db.query(Webinar).filter(Webinar.id == webinar_id, Webinar.company_id == tenant_id).first()
@@ -394,28 +392,31 @@ def mail_all_webinar_attendees(
         raise HTTPException(status_code=404, detail="Webinar session not found")
 
     comp = db.query(Company).filter(Company.id == tenant_id).first()
-    employees = db.query(Employee).filter(Employee.company_id == tenant_id).all()
-    recipient_count = len(employees)
+    employees = (
+        db.query(Employee)
+        .filter(
+            Employee.company_id == tenant_id,
+            Employee.status == "ACTIVE",
+            Employee.email.isnot(None),
+            Employee.email != "",
+        )
+        .all()
+    )
+    recipients = [
+        {"email": e.email.strip(), "name": f"{e.first_name} {e.last_name}".strip()}
+        for e in employees
+        if e.email and e.email.strip()
+    ]
+    recipient_count = len(recipients)
 
-    n8n_url = (payload or {}).get("n8n_webhook_url")
     n8n_result = _dispatch_n8n_mail_webhook(
-        n8n_url,
+        None,
         {
+            "recipients": recipients,
             "event": "WEBINAR_MAIL_TO_LIST",
             "company_id": tenant_id,
             "company_name": comp.name if comp else tenant_id,
-            "webinar": {
-                "id": webinar.id,
-                "title": webinar.title,
-                "speaker": webinar.speaker,
-                "session_time": webinar.session_time.isoformat() if webinar.session_time else None,
-                "meeting_url": webinar.meeting_url,
-            },
-            "recipient_count": recipient_count,
-            "recipients": [
-                {"name": f"{e.first_name} {e.last_name}".strip(), "email": e.email, "department": e.department}
-                for e in employees if e.email
-            ],
+            "webinar_title": webinar.title,
             "triggered_by": current_user.email,
             "triggered_at": datetime.utcnow().isoformat() + "Z",
         },
@@ -467,30 +468,33 @@ def trigger_webinar_reminders(
     comp = db.query(Company).filter(Company.id == tenant_id).first()
     reminder_type = payload.get("reminder_type", "7_DAYS") # 7_DAYS or 2_DAYS
     auto_schedule = payload.get("auto_schedule", True)
-    n8n_url = payload.get("n8n_webhook_url")
 
-    employees = db.query(Employee).filter(Employee.company_id == tenant_id).all()
-    recipient_count = len(employees)
+    employees = (
+        db.query(Employee)
+        .filter(
+            Employee.company_id == tenant_id,
+            Employee.status == "ACTIVE",
+            Employee.email.isnot(None),
+            Employee.email != "",
+        )
+        .all()
+    )
+    recipients = [
+        {"email": e.email.strip(), "name": f"{e.first_name} {e.last_name}".strip()}
+        for e in employees
+        if e.email and e.email.strip()
+    ]
+    recipient_count = len(recipients)
 
     n8n_result = _dispatch_n8n_mail_webhook(
-        n8n_url,
+        None,
         {
+            "recipients": recipients,
             "event": "WEBINAR_REMINDER_MAIL_TO_LIST",
             "reminder_type": reminder_type,
             "company_id": tenant_id,
             "company_name": comp.name if comp else tenant_id,
-            "webinar": {
-                "id": webinar.id,
-                "title": webinar.title,
-                "speaker": webinar.speaker,
-                "session_time": webinar.session_time.isoformat() if webinar.session_time else None,
-                "meeting_url": webinar.meeting_url,
-            },
-            "recipient_count": recipient_count,
-            "recipients": [
-                {"name": f"{e.first_name} {e.last_name}".strip(), "email": e.email, "department": e.department}
-                for e in employees if e.email
-            ],
+            "webinar_title": webinar.title,
             "triggered_by": current_user.email,
             "triggered_at": datetime.utcnow().isoformat() + "Z",
         },

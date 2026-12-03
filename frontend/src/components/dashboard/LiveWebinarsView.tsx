@@ -55,46 +55,21 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [broadcastSuccessMessage, setBroadcastSuccessMessage] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
-
-  // n8n Mail-to-List webhook URLs (persisted in localStorage per box)
-  const [n8nWebinarWebhook, setN8nWebinarWebhook] = useState<string>('');
-  const [n8nReminderWebhook, setN8nReminderWebhook] = useState<string>('');
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setN8nWebinarWebhook(window.localStorage.getItem('hryaar_n8n_webinar_webhook') || '');
-      setN8nReminderWebhook(window.localStorage.getItem('hryaar_n8n_reminder_webhook') || '');
-    }
-  }, []);
-
-  const updateWebinarWebhook = (val: string) => {
-    setN8nWebinarWebhook(val);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('hryaar_n8n_webinar_webhook', val);
-    }
-  };
-
-  const updateReminderWebhook = (val: string) => {
-    setN8nReminderWebhook(val);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('hryaar_n8n_reminder_webhook', val);
-    }
-  };
+  const [broadcastError, setBroadcastError] = useState<string | null>(null);
 
   const formatSessionTime = (isoString: string) => formatDateTimeShort(isoString);
 
   const handleBroadcastMailAll = async (webinar: Webinar) => {
     setIsBroadcasting(true);
     setBroadcastSuccessMessage(null);
+    setBroadcastError(null);
     try {
-      const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`, {
-        n8n_webhook_url: n8nWebinarWebhook.trim() || undefined,
-      });
-      const n8nNote = res.data?.n8n?.n8n_dispatched
-        ? ' • n8n Mail-to-List workflow triggered!'
-        : '';
+      const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`, {});
+      const n8nStatus = res.data?.n8n?.n8n_dispatched
+        ? 'Emails triggered via n8n workflow.'
+        : `Logged (${res.data?.n8n?.n8n_status || 'n8n not reachable'}).`;
       setBroadcastSuccessMessage(
-        `Successfully dispatched invitations to all ${res.data.recipients_count || totalEmployees} employees.${n8nNote}`
+        `Dispatched to ${res.data.recipients_count || 0} active employees. ${n8nStatus}`
       );
       setTimeout(() => {
         setSelectedWebinarForBroadcast(null);
@@ -102,7 +77,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
         onRefresh();
       }, 2200);
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to dispatch broadcast emails');
+      setBroadcastError(err.response?.data?.detail || 'Failed to dispatch broadcast emails');
     } finally {
       setIsBroadcasting(false);
     }
@@ -114,13 +89,12 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       const res = await apiClient.post(`/dashboard/webinars/${webinarId}/trigger-reminders`, {
         reminder_type: reminderType,
         auto_schedule: true,
-        n8n_webhook_url: n8nReminderWebhook.trim() || undefined,
       });
       const n8nNote = res.data?.n8n?.n8n_dispatched
-        ? ' via n8n Mail-to-List'
+        ? ' via n8n workflow'
         : '';
       setReminderToast(
-        `${reminderType === '7_DAYS' ? '7-Day' : '2-Day'} reminder dispatched to ${res.data.recipients_count || totalEmployees} employees${n8nNote}!`
+        `${reminderType === '7_DAYS' ? '7-Day' : '2-Day'} reminder sent to ${res.data.recipients_count || 0} active employees${n8nNote}!`
       );
       setTimeout(() => setReminderToast(null), 4000);
       onRefresh();
@@ -181,27 +155,15 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </span>
           </div>
 
-          {/* n8n Mail-to-List Integration Box (Webinars) */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
-                <Workflow className="w-4 h-4 text-orange-600" />
-                <span>n8n Mail-to-List Integration (Webinars)</span>
-              </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${n8nWebinarWebhook.trim() ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}`}>
-                {n8nWebinarWebhook.trim() ? 'Webhook Linked' : 'Ready to Connect'}
-              </span>
+          {/* n8n Mail-to-List Status (Configured Securely on Backend) */}
+          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
+              <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
+              <span>n8n Mail-to-List Integration (Server-Managed)</span>
             </div>
-            <input
-              type="url"
-              value={n8nWebinarWebhook}
-              onChange={(e) => updateWebinarWebhook(e.target.value)}
-              placeholder="https://your-n8n-instance.com/webhook/webinar-mail-to-list"
-              className="w-full px-3 py-2 bg-white border border-orange-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
-            />
-            <p className="text-[11px] text-orange-800/80">
-              Dispatches full employee email list &amp; webinar join link directly to your n8n mail workflow.
-            </p>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+              Backend Connected
+            </span>
           </div>
 
           {/* Webinar Cards */}
@@ -299,27 +261,15 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </span>
           </div>
 
-          {/* n8n Mail-to-List Integration Box (Reminders) */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
-                <Workflow className="w-4 h-4 text-orange-600" />
-                <span>n8n Mail-to-List Integration (Reminders)</span>
-              </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${n8nReminderWebhook.trim() ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}`}>
-                {n8nReminderWebhook.trim() ? 'Webhook Linked' : 'Ready to Connect'}
-              </span>
+          {/* n8n Mail-to-List Status (Reminders — Configured Securely on Backend) */}
+          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
+              <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
+              <span>n8n Mail-to-List Integration (Server-Managed)</span>
             </div>
-            <input
-              type="url"
-              value={n8nReminderWebhook}
-              onChange={(e) => updateReminderWebhook(e.target.value)}
-              placeholder="https://your-n8n-instance.com/webhook/reminder-mail-to-list"
-              className="w-full px-3 py-2 bg-white border border-orange-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
-            />
-            <p className="text-[11px] text-orange-800/80">
-              Routes 7-day and 2-day compliance reminders to your n8n mail-to-list automation.
-            </p>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+              Backend Connected
+            </span>
           </div>
 
           {/* Reminder Controls per Webinar */}
@@ -436,10 +386,15 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              This will send webinar invitations to all <strong>{totalEmployees.toLocaleString()}</strong> employees in{' '}
-              <strong>{companyName}</strong>
-              {n8nWebinarWebhook.trim() ? ' and trigger your connected n8n Mail-to-List webhook.' : '.'}
+              This will send webinar invitations to all active employees in{' '}
+              <strong>{companyName}</strong> via the backend n8n mail workflow.
             </p>
+
+            {broadcastError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-medium">
+                {broadcastError}
+              </div>
+            )}
 
             {broadcastSuccessMessage && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
