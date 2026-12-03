@@ -1,0 +1,36 @@
+{
+  "seed": 20261203,
+  "seat_pricing_boundaries": [
+    -5,
+    0,
+    1,
+    19,
+    20,
+    99,
+    100,
+    500
+  ],
+  "credit_request_invalid": [
+    {
+      "requested_credits": 0,
+      "message": "Zero credits"
+    },
+    {
+      "requested_credits": -10,
+      "message": "Negative credits"
+    },
+    {
+      "requested_credits": 100001,
+      "message": "Above max ceiling"
+    },
+    {
+      "requested_credits": 10,
+      "message": "Hi"
+    }
+  ],
+  "sqli_payloads": [
+    "' OR '1'='1",
+    "'; DROP TABLE users; --",
+    "1 UNION SELECT * FROM users"
+  ]
+}

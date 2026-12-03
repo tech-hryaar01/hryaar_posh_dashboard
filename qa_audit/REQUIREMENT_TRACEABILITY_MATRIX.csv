@@ -1,0 +1,18 @@
+Requirement_ID,Rule_ID,Module,Description,Test_Suite,Test_Case_IDs,Status
+REQ-01,BR-001,core/security.py,Password complexity enforcement,UNIT_TESTS,TC-U01;TC-U02,PLANNED
+REQ-02,BR-002,core/deps.py,Strict multi-tenant isolation (SuperAdmin/Partner/Client),SECURITY_TESTS,TC-S01;TC-S02,PLANNED
+REQ-03,BR-003,api/v1/auth.py,Authorized-only login and session revocation,SECURITY_TESTS,TC-S03;TC-S04,PLANNED
+REQ-04,BR-004,api/v1/super_admin.py,Master User CRUD and self-delete guard,INTEGRATION_TESTS,TC-I01;TC-I02,PLANNED
+REQ-05,BR-005,api/v1/company.py,Client user credit approval request notice,INTEGRATION_TESTS,TC-I03;TC-I04;TC-I05,PLANNED
+REQ-06,BR-006,api/v1/super_admin.py,Idempotent Super Admin credit approval (no double grant),INTEGRATION_TESTS,TC-I06;TC-I07,PLANNED
+REQ-07,BR-007,api/v1/partner.py,Partner read-only user access (403 on add user),SECURITY_TESTS,TC-S05,PLANNED
+REQ-08,BR-008,api/v1/partner.py,Partner visibility into assigned client requests,INTEGRATION_TESTS,TC-I08,PLANNED
+REQ-09,BR-009,api/v1/billing.py,Tiered seat pricing independent oracle (INR & USD),UNIT_TESTS,TC-U03;TC-U04;TC-U05,PLANNED
+REQ-10,BR-010,api/v1/billing.py,Checkout input validation & no premature INVOICE_PAID,INTEGRATION_TESTS,TC-I09;TC-I10,PLANNED
+REQ-11,BR-011,api/v1/billing.py,Webhook HMAC signature + replay + amount tampering,SECURITY_TESTS,TC-S06;TC-S07,PLANNED
+REQ-12,BR-012,api/v1/endpoints.py,n8n Mail-to-List webhook dispatch & URL scheme validation,UNIT_TESTS;INTEGRATION_TESTS,TC-U06;TC-I11;TC-I12,PLANNED
+REQ-13,BR-013,api/v1/endpoints.py;company.py,10MB upload ceiling & extension whitelist,SECURITY_TESTS,TC-S08;TC-S09,PLANNED
+REQ-14,BR-014,api/v1/company.py,SVG Stored XSS rejection on logo upload,SECURITY_TESTS,TC-S10,PLANNED
+REQ-15,BR-015,schemas/schemas.py,UTC ISO-8601 Z timestamp serialization oracle,UNIT_TESTS,TC-U07,PLANNED
+REQ-16,BR-016,core/middleware.py,OWASP security headers & concurrency/latency SLA,PERFORMANCE_TESTS;SECURITY_TESTS,TC-P01;TC-P02;TC-S11,PLANNED
+REQ-17,E2E-01,Full Stack,End-to-End Credit Request -> Partner View -> SuperAdmin Approve -> Roster Import,END_TO_END_TESTS,TC-E01;TC-E02,PLANNED

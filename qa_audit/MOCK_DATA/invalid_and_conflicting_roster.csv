@@ -1,0 +1,4 @@
+employee_code,name,email,department,progress,score
+QAI-0001,Missing Email,,QA,50,
+QAI-0002,Duplicate One,dup@mockcorp.test,QA,100,85
+QAI-0002,Duplicate Two,dup@mockcorp.test,QA,100,90

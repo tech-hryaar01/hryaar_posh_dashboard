@@ -1,0 +1,6 @@
+employee_code,name,email,department,progress,score
+QAS-0001,Rohan Deshmukh,rohan.deshmukh.qas1@mockcorp.test,Sales,25,
+QAS-0002,Vikram Sharma,vikram.sharma.qas2@mockcorp.test,Operations,0,
+QAS-0003,Ananya Patil,ananya.patil.qas3@mockcorp.test,Legal,0,
+QAS-0004,Siddharth Nair,siddharth.nair.qas4@mockcorp.test,Legal,75,
+QAS-0005,Rohan Nair,rohan.nair.qas5@mockcorp.test,Human Resources,50,

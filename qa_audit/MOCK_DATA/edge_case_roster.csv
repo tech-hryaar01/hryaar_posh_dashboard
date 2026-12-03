@@ -1,0 +1,5 @@
+employee_code,name,email,department,progress,score
+QAE-0001,Boundary Zero,zero@mockcorp.test,QA,0,N/A
+QAE-0002,Boundary Pass 70,pass70@mockcorp.test,QA,100,70
+QAE-0003,Boundary Fail 69,fail69@mockcorp.test,QA,100,69
+QAE-0004,Percent String,pct@mockcorp.test,Legal,100%,92%

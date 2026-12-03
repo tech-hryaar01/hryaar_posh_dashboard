@@ -1,0 +1,23 @@
+Test_Case_ID,Category,Rule_ID,Title,Input_Summary,Expected_Result
+TC-U01,Unit,BR-001,Valid strong password accepted,Admin@2026!,Returns None (valid)
+TC-U02,Unit,BR-001,Weak passwords rejected (short/no-upper/no-digit/no-special),short / alllower1! / NoDigit! / NoSpec12,Returns descriptive error string
+TC-U03,Unit,BR-009,Seat pricing boundary oracle INR (0/1/19/20/99/100/500),seats in [-5 0 1 19 20 99 100 500],Matches independent tiered INR paise formula
+TC-U04,Unit,BR-009,Seat pricing boundary oracle USD (0/1/19/20/99/100/500),seats in [-1 0 1 19 20 99 100 500],Matches independent tiered USD cents formula
+TC-U05,Unit,BR-015,UTC ISO-8601 Z serialization oracle,Naive datetime + aware IST datetime + None,Outputs exact UTC Z string or None
+TC-U06,Unit,BR-012,n8n webhook URL scheme validation,Empty / file:///etc/passwd / ftp://x / javascript:alert(1),Returns NOT_CONFIGURED or INVALID_URL_SCHEME without network call
+TC-I01,Integration,BR-005,Client credit request boundary validation,0 credits / 100001 credits / 2-char message,HTTP 400 Bad Request
+TC-I02,Integration,BR-005,Valid client credit approval request,requested_credits=25 + valid message,HTTP 200 + PENDING ClientServiceRequest created
+TC-I03,Integration,BR-008,Partner views assigned client credit requests,GET /api/v1/partner/service-requests as Partner,HTTP 200 containing client request
+TC-I04,Integration,BR-006,Super Admin approves credit request idempotently,PATCH /super-admin/service-requests/{id} APPROVED twice,Quota increments by +25 ONCE (second call grants 0)
+TC-I05,Integration,BR-012,Webinar mail-all and reminders with n8n webhook,POST mail-all & trigger-reminders,HTTP 200 with n8n status object and incremented dispatch count
+TC-I06,Integration,BR-010,Checkout rejects malformed seats & invalid Stripe URL,seats_to_add='abc' / success_url='javascript:alert(1)',HTTP 400 Bad Request
+TC-S01,Security,BR-002,Cross-tenant IDOR blocked for Client Admin,Client A requests Client B KPIs/employees,HTTP 403 Forbidden
+TC-S02,Security,BR-007,Partner blocked from adding client users,POST /partner/clients/{id}/users as Partner,HTTP 403 Forbidden
+TC-S03,Security,BR-014,SVG logo with <script> tag rejected (Stored XSS),Upload malicious SVG to /company/branding/logo,HTTP 400 Bad Request
+TC-S04,Security,BR-013,Forbidden file extension rejected on CSV import,Upload malware.exe to /import/csv & /upload-csv,HTTP 400 Bad Request
+TC-S05,Security,BR-013,Oversized >10MB file rejected on CSV import,Upload 10.5MB CSV to /import/csv,HTTP 413 Payload Too Large
+TC-S06,Security,BR-002,SQL injection payload in employee search safely handled,search=' OR 1=1 --,HTTP 200 with safe parameterized empty/filtered result
+TC-S07,Security,BR-011,Stripe webhook replay (>300s old timestamp) rejected,Stale timestamp header on /billing/webhooks/stripe,HTTP 400 or 503 (never 200)
+TC-S08,Security,BR-016,OWASP security headers present on API responses,GET /health,X-Content-Type-Options/X-Frame-Options/Referrer-Policy present
+TC-E01,E2E,E2E-01,Full Credit Request -> Partner View -> SuperAdmin Approve -> CSV Import,End-to-end multi-role lifecycle,All state transitions & DB counts match independent oracle
+TC-P01,Performance,BR-016,Concurrent health & KPI requests latency SLA,20 concurrent requests via ThreadPoolExecutor,100% HTTP 200 and P95 latency < 2000ms

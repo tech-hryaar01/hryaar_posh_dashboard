@@ -1,0 +1,51 @@
+employee_code,name,email,department,progress,score
+QAM-0001,Siddharth Sharma,siddharth.sharma.qam1@mockcorp.test,Operations,100,82
+QAM-0002,Rohan Nair,rohan.nair.qam2@mockcorp.test,Finance,0,
+QAM-0003,Siddharth Iyer,siddharth.iyer.qam3@mockcorp.test,Finance,0,
+QAM-0004,Aarav Rao,aarav.rao.qam4@mockcorp.test,Human Resources,75,
+QAM-0005,Vikram Sharma,vikram.sharma.qam5@mockcorp.test,Sales,100,70
+QAM-0006,Ananya Sharma,ananya.sharma.qam6@mockcorp.test,Engineering,75,
+QAM-0007,Priya Nair,priya.nair.qam7@mockcorp.test,Engineering,25,
+QAM-0008,Vikram Kulkarni,vikram.kulkarni.qam8@mockcorp.test,Human Resources,100,70
+QAM-0009,Vikram Sharma,vikram.sharma.qam9@mockcorp.test,Operations,100,82
+QAM-0010,Aarav Kulkarni,aarav.kulkarni.qam10@mockcorp.test,Finance,100,
+QAM-0011,Karan Kulkarni,karan.kulkarni.qam11@mockcorp.test,Legal,0,
+QAM-0012,Aarav Joshi,aarav.joshi.qam12@mockcorp.test,Finance,100,82
+QAM-0013,Rohan Joshi,rohan.joshi.qam13@mockcorp.test,Finance,75,
+QAM-0014,Neha Rao,neha.rao.qam14@mockcorp.test,Finance,25,
+QAM-0015,Vikram Mehta,vikram.mehta.qam15@mockcorp.test,Engineering,25,
+QAM-0016,Rohan Deshmukh,rohan.deshmukh.qam16@mockcorp.test,Human Resources,100,55
+QAM-0017,Ananya Joshi,ananya.joshi.qam17@mockcorp.test,Legal,50,
+QAM-0018,Sneha Joshi,sneha.joshi.qam18@mockcorp.test,Human Resources,100,
+QAM-0019,Aarav Rao,aarav.rao.qam19@mockcorp.test,Sales,25,
+QAM-0020,Sneha Verma,sneha.verma.qam20@mockcorp.test,Operations,50,
+QAM-0021,Siddharth Nair,siddharth.nair.qam21@mockcorp.test,Finance,100,82
+QAM-0022,Ananya Patil,ananya.patil.qam22@mockcorp.test,Sales,50,
+QAM-0023,Sneha Rao,sneha.rao.qam23@mockcorp.test,Engineering,100,
+QAM-0024,Neha Mehta,neha.mehta.qam24@mockcorp.test,Engineering,75,
+QAM-0025,Rohan Kulkarni,rohan.kulkarni.qam25@mockcorp.test,Engineering,50,
+QAM-0026,Meera Deshmukh,meera.deshmukh.qam26@mockcorp.test,Operations,25,
+QAM-0027,Aarav Mehta,aarav.mehta.qam27@mockcorp.test,Finance,50,
+QAM-0028,Karan Verma,karan.verma.qam28@mockcorp.test,Operations,50,
+QAM-0029,Aarav Patil,aarav.patil.qam29@mockcorp.test,Engineering,100,100
+QAM-0030,Rohan Patil,rohan.patil.qam30@mockcorp.test,Engineering,50,
+QAM-0031,Meera Rao,meera.rao.qam31@mockcorp.test,Operations,100,95
+QAM-0032,Sneha Mehta,sneha.mehta.qam32@mockcorp.test,Operations,50,
+QAM-0033,Siddharth Deshmukh,siddharth.deshmukh.qam33@mockcorp.test,Engineering,25,
+QAM-0034,Priya Iyer,priya.iyer.qam34@mockcorp.test,Operations,75,
+QAM-0035,Vikram Kulkarni,vikram.kulkarni.qam35@mockcorp.test,Legal,100,70
+QAM-0036,Siddharth Patil,siddharth.patil.qam36@mockcorp.test,Finance,100,70
+QAM-0037,Vikram Kulkarni,vikram.kulkarni.qam37@mockcorp.test,Operations,50,
+QAM-0038,Meera Deshmukh,meera.deshmukh.qam38@mockcorp.test,Finance,50,
+QAM-0039,Neha Kulkarni,neha.kulkarni.qam39@mockcorp.test,Engineering,75,
+QAM-0040,Vikram Iyer,vikram.iyer.qam40@mockcorp.test,Finance,25,
+QAM-0041,Vikram Mehta,vikram.mehta.qam41@mockcorp.test,Legal,25,
+QAM-0042,Vikram Iyer,vikram.iyer.qam42@mockcorp.test,Finance,75,
+QAM-0043,Priya Deshmukh,priya.deshmukh.qam43@mockcorp.test,Legal,0,
+QAM-0044,Sneha Sharma,sneha.sharma.qam44@mockcorp.test,Sales,0,
+QAM-0045,Ananya Iyer,ananya.iyer.qam45@mockcorp.test,Engineering,0,
+QAM-0046,Neha Mehta,neha.mehta.qam46@mockcorp.test,Operations,75,
+QAM-0047,Siddharth Verma,siddharth.verma.qam47@mockcorp.test,Engineering,100,95
+QAM-0048,Ananya Nair,ananya.nair.qam48@mockcorp.test,Legal,50,
+QAM-0049,Meera Deshmukh,meera.deshmukh.qam49@mockcorp.test,Legal,100,
+QAM-0050,Neha Nair,neha.nair.qam50@mockcorp.test,Human Resources,0,
