@@ -231,7 +231,7 @@ def test_partner_overview_excludes_employee_analytics_and_allows_user_assignment
     assert "total_employees" not in first_client
     assert "assigned_users" in first_client
 
-    # Assigning an HR user to a partner's own client succeeds
+    # Partners have read-only access to client users and must be blocked (403) from adding users
     unique_email = f"assigned.hr.{uuid.uuid4().hex[:8]}@nimbus.test"
     assign_res = client.post(
         f"/api/v1/partner/clients/{first_client['id']}/users",
@@ -243,8 +243,9 @@ def test_partner_overview_excludes_employee_analytics_and_allows_user_assignment
             "role": "HR_MANAGER",
         },
     )
-    assert assign_res.status_code == 200
-    assert assign_res.json()["email"] == unique_email
+    assert assign_res.status_code == 403
+    reqs_res = client.get("/api/v1/partner/service-requests", headers=headers)
+    assert reqs_res.status_code == 200
 
     # Assigning a user to another partner's client (Beta/Crestline) is forbidden
     forbidden_res = client.post(

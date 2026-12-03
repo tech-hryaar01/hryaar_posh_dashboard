@@ -307,14 +307,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
               className="px-4 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl text-xs font-bold shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
             >
               <Send className="w-4 h-4" />
-              <span>Request Credits (Notify Super Admin)</span>
-            </button>
-            <button
-              onClick={() => setIsRazorpayModalOpen(true)}
-              className="px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
-            >
-              <CreditCard className="w-4 h-4" />
-              <span>Buy Credits via Razorpay</span>
+              <span>Request Credits (Notify Super Admin &amp; Partner)</span>
             </button>
             <button
               onClick={handleDownloadTemplate}
@@ -333,14 +326,17 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
             <div className="text-xs">
-              <strong className="font-bold">Employee Seat Limit Reached!</strong> All {creditInfo.credits_total} purchased credits are in use. Top up your seats to enroll new team members.
+              <strong className="font-bold">Employee Seat Limit Reached!</strong> All {creditInfo.credits_total} allocated credits are in use. Send a notice to Super Admin &amp; Partner to request more user credits.
             </div>
           </div>
           <button
-            onClick={() => setIsRazorpayModalOpen(true)}
+            onClick={() => {
+              setCreditNoticeFeedback(null);
+              setIsCreditNoticeModalOpen(true);
+            }}
             className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shrink-0 cursor-pointer shadow-xs"
           >
-            Top Up Seats
+            Request Credits
           </button>
         </div>
       )}
@@ -369,18 +365,6 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Employee Request</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('concern')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'concern'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          <HelpCircle className="w-4 h-4" />
-          <span>Submit Corporate Concern</span>
         </button>
 
         <button

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { RealtimeProvider } from "@/lib/realtime";
+import { LanguageProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: "HRYAAR Digi-PoSH Board | Statutory Compliance System",
@@ -16,9 +17,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <RealtimeProvider>
-          {children}
-        </RealtimeProvider>
+        <LanguageProvider>
+          <RealtimeProvider>
+            {children}
+          </RealtimeProvider>
+        </LanguageProvider>
         <Script
           src="https://accounts.google.com/gsi/client"
           strategy="afterInteractive"

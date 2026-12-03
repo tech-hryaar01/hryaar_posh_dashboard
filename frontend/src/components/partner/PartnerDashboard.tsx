@@ -46,7 +46,8 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
   const [loading, setLoading] = useState(true);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
   const [clientSearch, setClientSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'clients' | 'branding' | 'hierarchy' | 'billing'>('clients');
+  const [activeTab, setActiveTab] = useState<'clients' | 'branding' | 'hierarchy' | 'requests'>('clients');
+  const [clientRequests, setClientRequests] = useState<any[]>([]);
 
   // Payment & Billing State
   const [billingPlans, setBillingPlans] = useState<any[]>([]);
@@ -107,19 +108,14 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
   const fetchPartnerData = async () => {
     setLoading(true);
     try {
-      const [overviewRes, clientsRes, plansRes, billSumRes] = await Promise.all([
+      const [overviewRes, clientsRes, reqsRes] = await Promise.all([
         apiClient.get('/partner/overview').catch(() => ({ data: null })),
         apiClient.get('/partner/clients').catch(() => ({ data: [] })),
-        apiClient.get('/billing/plans').catch(() => ({ data: { plans: [], gateways: null } })),
-        apiClient.get('/billing/summary').catch(() => ({ data: null })),
+        apiClient.get('/partner/service-requests').catch(() => ({ data: [] })),
       ]);
       if (overviewRes?.data) setPortfolio(overviewRes.data);
       if (clientsRes?.data) setClients(clientsRes.data);
-      if (plansRes?.data) {
-        setBillingPlans(plansRes.data.plans || []);
-        setBillingGateways(plansRes.data.gateways || null);
-      }
-      if (billSumRes?.data) setBillingSummary(billSumRes.data);
+      if (reqsRes?.data) setClientRequests(Array.isArray(reqsRes.data) ? reqsRes.data : []);
 
       if (overviewRes?.data) {
         setPartnerLogoUrl(overviewRes.data.partner_logo_url || '');
@@ -482,15 +478,15 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('billing')}
+              onClick={() => setActiveTab('requests')}
               className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'billing'
+                activeTab === 'requests'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>Billing &amp; Top-Up</span>
+              <span>Client Requests ({clientRequests.filter((r) => r.status === 'PENDING').length})</span>
             </button>
           </div>
 
@@ -709,18 +705,6 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                           <span>Branding</span>
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedClientForUser(client);
-                          setAssignUserError(null);
-                        }}
-                        className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Assign User</span>
-                      </button>
                     </div>
                   </div>
                 );
@@ -1026,163 +1010,49 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 4: BILLING, SEAT TOP-UPS & INVOICES */}
-        {activeTab === 'billing' && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-5 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    Wholesale Seat Pool Purchase &amp; Plan Billing
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Purchase additional seat packs or upgrade your commercial tier via Razorpay (INR), Stripe (USD), or Sandbox verification.
-                  </p>
-                </div>
+        {/* TAB 4: CLIENT CREDIT & USER REQUESTS (SHARED WITH SUPER ADMIN) */}
+        {activeTab === 'requests' && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-5 shadow-xs">
+            <div className="border-b border-slate-100 pb-4">
+              <h2 className="text-lg font-bold text-slate-900">
+                Client Additional User &amp; Credit Requests
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Notices submitted by your client organisations requesting additional user credits or roster enrollments. These requests are also routed to Super Admin for approval.
+              </p>
+            </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-slate-500">Gateway:</span>
-                  <select
-                    value={paymentProvider}
-                    onChange={(e) => setPaymentProvider(e.target.value as any)}
-                    className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none"
-                  >
-                    <option value="SANDBOX">Instant Sandbox Checkout (INR)</option>
-                    <option value="RAZORPAY">
-                      Razorpay (INR){billingGateways?.razorpay_enabled ? ' • Live' : ' • Sandbox Fallback'}
-                    </option>
-                    <option value="STRIPE">
-                      Stripe (USD){billingGateways?.stripe_enabled ? ' • Live' : ' • Sandbox Fallback'}
-                    </option>
-                  </select>
-                </div>
+            {clientRequests.length === 0 ? (
+              <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                No pending user or credit requests from your client organisations.
               </div>
-
-              {paymentMessage && (
-                <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-semibold text-emerald-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{paymentMessage}</span>
-                </div>
-              )}
-
-              {/* Wholesale Seat Pack Purchase */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="text-xs font-bold text-slate-900">Top Up Wholesale Seat Pool</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    Current Capacity: <strong className="text-slate-900">{(portfolio?.partner_capacity || 0).toLocaleString()} seats</strong> &bull; Available: <strong className="text-emerald-700">{(portfolio?.remaining_seats || 0).toLocaleString()} seats</strong>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <select
-                    value={seatPackQty}
-                    onChange={(e) => setSeatPackQty(Number(e.target.value))}
-                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+            ) : (
+              <div className="space-y-3">
+                {clientRequests.map((req: any) => (
+                  <div
+                    key={req.id}
+                    className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <option value={1}>+1 Login (₹199 / $2.50)</option>
-                    <option value={20}>+20 Logins (Partner Bundle - ₹2,980 / $36)</option>
-                    <option value={50}>+50 Logins (Growth Pack - ₹7,450 / $90)</option>
-                    <option value={100}>+100 Logins (Enterprise Wholesale - ₹9,900 / $120)</option>
-                    <option value={250}>+250 Seats (Wholesale - ₹24,750 / $300)</option>
-                    <option value={500}>+500 Seats (Wholesale - ₹49,500 / $600)</option>
-                    <option value={1000}>+1,000 Seats (Wholesale - ₹99,000 / $1,200)</option>
-                  </select>
-
-                  <button
-                    type="button"
-                    disabled={checkoutLoading}
-                    onClick={() => handlePartnerCheckout(undefined, seatPackQty)}
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
-                  >
-                    {checkoutLoading ? 'Processing...' : 'Pay & Add Seats'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Subscription Plan Cards */}
-              {billingPlans.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {billingPlans.map((pl) => (
-                    <div key={pl.id} className="p-4 rounded-xl border border-slate-200 bg-white flex flex-col justify-between space-y-3">
-                      <div>
-                        <div className="text-[10px] font-bold uppercase text-slate-400">{pl.name}</div>
-                        <div className="font-bold text-sm text-slate-900 mt-0.5">{pl.display_name}</div>
-                        <div className="text-lg font-bold text-slate-900 mt-2 tabular-nums">
-                          {paymentProvider === 'STRIPE'
-                            ? `$${pl.price_monthly_usd}`
-                            : `₹${pl.price_monthly_inr.toLocaleString()}`}
-                          <span className="text-xs font-normal text-slate-500"> / mo</span>
-                        </div>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900">{req.company_name}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
+                          {req.request_type}
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${req.status === 'PENDING' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                          {req.status}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={checkoutLoading || pl.price_monthly_usd <= 0}
-                        onClick={() => handlePartnerCheckout(pl.id, 0)}
-                        className="w-full py-1.5 px-3 bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-800 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        {pl.price_monthly_usd <= 0 ? 'Included Tier' : 'Select & Pay'}
-                      </button>
+                      <div className="text-sm font-semibold text-slate-800">{req.title}</div>
+                      <p className="text-xs text-slate-600">{req.description}</p>
+                      <div className="text-[11px] text-slate-400">
+                        Submitted by {req.submitted_by_name} ({req.submitted_by_email})
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Invoices & Payment History */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 space-y-4 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900">Invoices &amp; Payment History</h3>
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-4">Invoice</th>
-                      <th className="py-2.5 px-4">Description</th>
-                      <th className="py-2.5 px-4">Gateway</th>
-                      <th className="py-2.5 px-4">Amount</th>
-                      <th className="py-2.5 px-4">Status</th>
-                      <th className="py-2.5 px-4 text-right">PDF</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {billingSummary?.transactions?.length > 0 ? (
-                      billingSummary.transactions.map((tx: any) => (
-                        <tr key={tx.id} className="hover:bg-slate-50/70">
-                          <td className="py-3 px-4 font-mono font-semibold text-slate-800">
-                            {tx.invoice_number || tx.order_id}
-                          </td>
-                          <td className="py-3 px-4 text-slate-700">{tx.description}</td>
-                          <td className="py-3 px-4 text-slate-600">{tx.provider}</td>
-                          <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                            {tx.currency} {tx.amount.toLocaleString()}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {tx.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadInvoice(tx.id, tx.invoice_number || tx.order_id)}
-                              className="px-2.5 py-1 border border-slate-200 hover:bg-slate-100 rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer"
-                            >
-                              Download PDF
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="py-6 text-center text-slate-400">
-                          No payment transactions recorded yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         )}
       </main>

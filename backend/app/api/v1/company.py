@@ -971,6 +971,16 @@ def request_more_user_credits(
         user_id=current_user.id,
         payload={"request_id": service_req.id, "requested_credits": payload.requested_credits}
     )
+    if comp.partner_id:
+        publish_realtime_event(
+            db=db,
+            event_type="CREDIT_APPROVAL_REQUESTED",
+            title=f"Client Credit Request: {comp.name}",
+            message=f"{comp.name} requested +{payload.requested_credits} user credits. Notice: {msg[:100]}",
+            company_id=comp.partner_id,
+            user_id=current_user.id,
+            payload={"request_id": service_req.id, "client_company_id": comp.id, "requested_credits": payload.requested_credits}
+        )
     db.commit()
     db.refresh(service_req)
 

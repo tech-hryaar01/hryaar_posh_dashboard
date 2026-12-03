@@ -1,4 +1,5 @@
 import os
+import json
 import uuid
 import secrets
 from datetime import datetime
@@ -11,8 +12,9 @@ from app.core.config import settings
 from app.core.deps import get_current_user, require_partner_admin, require_permission
 from app.core.security import get_password_hash, validate_password_strength
 from app.models.models import (
-    Company, CompanySettings, User, Employee, SubscriptionPlan, Subscription, AuditLog
+    Company, CompanySettings, User, Employee, SubscriptionPlan, Subscription, AuditLog, ClientServiceRequest
 )
+from app.schemas.schemas import serialize_utc_dt
 
 router = APIRouter()
 
@@ -220,6 +222,56 @@ def list_partner_clients(
     return results
 
 
+@router.get("/service-requests")
+def list_partner_client_service_requests(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_partner_admin)
+):
+    """
+    Lists all credit/user approval requests and roster uploads submitted by client
+    organisations managed by this Partner (in addition to Super Admin visibility).
+    """
+    partner = _resolve_partner(current_user, db)
+    clients = db.query(Company).filter(
+        Company.company_type == "CLIENT",
+        Company.partner_id == partner.id
+    ).all()
+    client_map = {c.id: c for c in clients}
+    if not client_map:
+        return []
+
+    reqs = (
+        db.query(ClientServiceRequest)
+        .filter(ClientServiceRequest.company_id.in_(list(client_map.keys())))
+        .order_by(ClientServiceRequest.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    results = []
+    for r in reqs:
+        comp = client_map.get(r.company_id)
+        submitter = db.query(User).filter(User.id == r.submitted_by_user_id).first() if r.submitted_by_user_id else None
+        results.append({
+            "id": r.id,
+            "company_id": r.company_id,
+            "company_name": comp.name if comp else r.company_id,
+            "submitted_by_name": submitter.full_name if submitter else "Client Admin",
+            "submitted_by_email": submitter.email if submitter else "",
+            "request_type": r.request_type,
+            "title": r.title,
+            "description": r.description,
+            "category": r.category,
+            "priority": r.priority,
+            "row_count": r.row_count,
+            "status": r.status,
+            "admin_notes": r.admin_notes,
+            "payload": json.loads(r.payload_json) if r.payload_json else None,
+            "created_at": serialize_utc_dt(r.created_at),
+            "updated_at": serialize_utc_dt(r.updated_at),
+        })
+    return results
+
+
 @router.post("/clients/{client_id}/users")
 def assign_user_to_client_by_partner(
     client_id: str,
@@ -228,8 +280,13 @@ def assign_user_to_client_by_partner(
     current_user: User = Depends(require_permission("partner.clients.create"))
 ):
     """
-    Allows a Partner to assign an HR Professional / Client Admin user to one of their client organisations.
+    Partners have read-only access to client users. Only Super Admin can add users.
     """
+    if current_user.role not in ["SUPER_ADMIN", "PLATFORM_ADMIN"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Partners cannot add users — read-only view only. Please escalate user creation to Super Admin."
+        )
     partner = _resolve_partner(current_user, db)
     # ACID row-level locking on partner record:
     locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()

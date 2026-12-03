@@ -970,16 +970,6 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
-
-                <div className="shrink-0 flex items-center self-start sm:self-auto">
-                  <button
-                    onClick={() => loadDashboardData(selectedCompanyId)}
-                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-2 shrink-0"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-                    <span>Sync Data</span>
-                  </button>
-                </div>
               </div>
 
               {/* 1. Core KPIs: Employees, Completion Rate, Assessment Success Rate */}
@@ -1139,7 +1129,7 @@ export default function Home() {
         {/* Clean Modern Footer */}
         <footer className="mt-auto py-4 px-8 border-t border-slate-200/80 bg-white text-center text-xs text-slate-500 font-medium flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="text-slate-700 font-semibold">
-            {activeCompany?.name || 'Corporate'} PoSH Operating System &bull; CY 2025–2026 Mandate
+            {activeCompany?.name || 'Corporate'} PoSH Operating System
           </div>
           <div className="text-slate-400 text-[11px]">
             HRYAAR Digi-PoSH &bull; Awareness | Respect | Dignity at Workplace

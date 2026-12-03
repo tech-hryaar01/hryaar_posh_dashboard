@@ -22,6 +22,7 @@ import {
   X
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
+import { useLanguage } from '@/lib/i18n';
 
 interface SidebarProps {
   currentTab: string;
@@ -72,6 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isICWorkspace = workspace === 'IC_WORKSPACE' || userRole === 'IC_MEMBER';
   const isBrandingAdmin = ['SUPER_ADMIN', 'PLATFORM_ADMIN', 'PARTNER_ADMIN', 'MIDDLEMAN_ADMIN'].includes(userRole) || isSuperAdminSupervision;
 
+  const { t } = useLanguage();
   const navSections = isICWorkspace
     ? [
         {
@@ -85,18 +87,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ]
     : [
         {
-          group: 'HR Compliance Analytics',
+          group: t('nav.hr_analytics'),
           items: [
-            { id: 'dashboard', label: 'Dashboard Pulse', icon: LayoutDashboard, badge: 'Live' },
-            { id: 'employees', label: 'Employee Audit Roster', icon: Users2 },
-            { id: 'roster-requests', label: 'Roster Upload & Requests', icon: UploadCloud, badge: 'New' },
+            { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, badge: 'Live' },
+            { id: 'employees', label: t('nav.employees'), icon: Users2 },
+            { id: 'roster-requests', label: t('nav.roster_requests'), icon: UploadCloud, badge: 'New' },
           ],
         },
         {
-          group: 'Administration & Operations',
+          group: t('nav.admin_ops'),
           items: [
-            { id: 'billing', label: 'Employee Credits & Plans', icon: CreditCard },
-            { id: 'settings', label: 'Organisation Settings', icon: Sliders },
+            { id: 'billing', label: t('nav.billing'), icon: CreditCard },
             ...(isBrandingAdmin
               ? [{ id: 'branding', label: 'Branding & Themes', icon: Palette, badge: 'Admin' }]
               : []),
@@ -233,30 +234,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </nav>
 
-        {/* Statutory IC Channel & Sign-out */}
+        {/* Sign-out */}
         <div
           className="p-4 border-t border-slate-800/80 space-y-3"
           style={{ backgroundColor: resolvedSidebarBg }}
         >
-          <div className="p-3 bg-slate-900/90 rounded-2xl border border-slate-800">
-            <div className="flex items-center gap-2 mb-1 text-slate-200 text-xs font-semibold">
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Statutory IC Channel</span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed mb-2 font-normal">
-              Confidential, encrypted statutory channel to Presiding Officer.
-            </p>
-            <button
-              onClick={() => setCurrentTab('complaints')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
-            >
-              <span>File Inquiry</span>
-              <ExternalLink className="w-3 h-3" />
-            </button>
-          </div>
-
           {/* User Sign Out */}
-          <div className="pt-2 flex items-center justify-between text-xs px-1 border-t border-slate-800">
+          <div className="pt-1 flex items-center justify-between text-xs px-1">
             <div className="min-w-0 flex-1 mr-2">
               <div className="text-[10px] uppercase font-bold text-slate-500">
                 Organization

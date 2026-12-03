@@ -19,6 +19,7 @@ import {
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
 import { SecuritySessionsModal } from '@/components/layout/SecuritySessionsModal';
 import { useRealtime } from '@/lib/realtime';
+import { useLanguage } from '@/lib/i18n';
 import { formatTime, formatTimeAgo } from '@/lib/dateUtils';
 
 interface HeaderProps {
@@ -55,6 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
   const { isConnected, isConnecting, events, unreadCount, markAllRead, clearNotifications } = useRealtime();
+  const { lang, setLang, t } = useLanguage();
 
   const isWhiteLabel = Boolean(partnerName && coBrandingMode === 'WHITE_LABEL');
   const isCoBranded = Boolean(partnerName && coBrandingMode === 'CO_BRANDED');
@@ -124,51 +126,34 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5 whitespace-nowrap">
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span>Statutory PoSH Compliance &amp; Audit System</span>
+              <span>{t('header.subtitle')}</span>
             </div>
           </div>
-        </div>
-
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-medium shrink-0 whitespace-nowrap">
-          <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-          <span>CY 2025–2026 Mandate</span>
-        </div>
-
-        {/* Real-Time SSE Status Pill */}
-        <div
-          className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap ${
-            isConnected
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : isConnecting
-              ? 'bg-amber-50 text-amber-800 border-amber-200'
-              : 'bg-slate-100 text-slate-600 border-slate-200'
-          }`}
-          title={isConnected ? 'Real-Time Server-Sent Events sync connected' : 'Connecting to cluster event stream...'}
-        >
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              isConnected
-                ? 'bg-emerald-500 animate-pulse'
-                : isConnecting
-                ? 'bg-amber-500 animate-ping'
-                : 'bg-slate-400'
-            }`}
-          />
-          <span>{isConnected ? 'Live Sync Active' : isConnecting ? 'Connecting...' : 'Sync Offline'}</span>
         </div>
       </div>
 
       <div className="flex items-center gap-3">
-        {/* PoSH IC Hotline */}
-        {onNavigateToComplaints && (
+        {/* English / Marathi Language Switcher */}
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/80 text-xs font-semibold">
           <button
-            onClick={onNavigateToComplaints}
-            className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+            type="button"
+            onClick={() => setLang('en')}
+            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+              lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+            }`}
           >
-            <ShieldAlert className="w-4 h-4 text-rose-600" />
-            <span>IC Register</span>
+            EN
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setLang('mr')}
+            className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+              lang === 'mr' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            मराठी
+          </button>
+        </div>
 
         {/* Add Employees Action (Prompts CSV / Excel Roster Upload) */}
         {onImportClick && (
@@ -177,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
-            <span>Add Employees</span>
+            <span>{t('header.add_employees')}</span>
           </button>
         )}
 
