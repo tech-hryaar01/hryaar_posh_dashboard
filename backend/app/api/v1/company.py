@@ -1083,13 +1083,15 @@ async def client_upload_csv_roster(
     remaining = max(0, quota - used_credits)
     exceeds_quota = row_count > remaining
 
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    # DPDP Act Sec 8(5): Store PII employee rosters in private non-public directory (never in public /static/uploads/)
+    private_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "private_uploads")
+    os.makedirs(private_dir, exist_ok=True)
     clean_filename = f"roster_{comp.slug}_{uuid.uuid4().hex[:8]}.csv"
-    filepath = os.path.join(settings.UPLOAD_DIR, clean_filename)
+    filepath = os.path.join(private_dir, clean_filename)
     with open(filepath, "wb") as f:
         f.write(content)
 
-    file_url = f"/static/uploads/{clean_filename}"
+    file_url = f"/api/v1/company/service-requests/private-roster/{clean_filename}"
 
     service_req = ClientServiceRequest(
         company_id=tenant_id,
@@ -1247,5 +1249,94 @@ def client_submit_concern(
         "request_id": service_req.id,
         "message": "Your request has been logged and transmitted to the Super Admin Operations Desk."
     }
+
+
+@router.get("/dpdp/export-my-data")
+def dpdp_export_personal_data(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    DPDP Act 2023 — Section 11 (Right to Access Information about Personal Data).
+    Exports all personal data stored for the authenticated Data Principal.
+    """
+    emp = db.query(Employee).filter(
+        func.lower(Employee.email) == current_user.email.strip().lower()
+    ).first()
+    db.add(AuditLog(
+        company_id=current_user.company_id,
+        actor_user_id=current_user.id,
+        user_email=current_user.email,
+        action="DPDP_DATA_EXPORT",
+        details=f"Data Principal '{current_user.email}' exercised DPDP Sec 11 Right to Access."
+    ))
+    db.commit()
+    return {
+        "dpdp_act_reference": "Section 11 - Right to Access Personal Data",
+        "exported_at": serialize_utc_dt(datetime.utcnow()),
+        "user_account": {
+            "id": current_user.id,
+            "email": current_user.email,
+            "full_name": current_user.full_name,
+            "role": current_user.role,
+            "designation": current_user.designation,
+            "phone": current_user.phone,
+            "status": current_user.status,
+            "created_at": serialize_utc_dt(current_user.created_at),
+            "last_login_at": serialize_utc_dt(current_user.last_login_at),
+        },
+        "employee_training_profile": {
+            "employee_code": emp.employee_code,
+            "department": emp.department,
+            "training_status": emp.training_status,
+            "assessment_status": emp.assessment_status,
+            "certificate_id": emp.certificate_id,
+        } if emp else None,
+    }
+
+
+@router.delete("/dpdp/erasure/{employee_id}")
+def dpdp_erase_employee_pii(
+    employee_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_company_admin)
+):
+    """
+    DPDP Act 2023 — Section 12 (Right to Erasure of Personal Data).
+    Irreversibly anonymizes employee PII while preserving anonymized statutory
+    PoSH Act 2013 aggregate compliance counts for legal audit retention.
+    """
+    tenant_id = get_tenant_company_id(None, current_user, db)
+    emp = db.query(Employee).filter(
+        Employee.id == employee_id,
+        Employee.company_id == tenant_id
+    ).first()
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employee record not found in your organisation")
+
+    redacted_email = f"erased_{emp.id[:8]}@redacted.local"
+    emp.first_name = "Redacted"
+    emp.last_name = "User"
+    emp.email = redacted_email
+    emp.status = "ERASED"
+    emp.updated_at = datetime.utcnow()
+
+    db.add(AuditLog(
+        company_id=tenant_id,
+        actor_user_id=current_user.id,
+        user_email=current_user.email,
+        action="DPDP_DATA_ERASURE",
+        entity_type="Employee",
+        entity_id=emp.id,
+        details=f"DPDP Sec 12 PII erasure executed for employee record {emp.id} by {current_user.email}."
+    ))
+    db.commit()
+    return {
+        "status": "erased",
+        "dpdp_act_reference": "Section 12 - Right to Erasure",
+        "employee_id": emp.id,
+        "message": "Employee personal data has been irreversibly anonymized while preserving statutory compliance audit counts."
+    }
+
 
 

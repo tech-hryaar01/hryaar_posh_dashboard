@@ -117,7 +117,8 @@ class ProductionEnterpriseMiddleware(BaseHTTPMiddleware):
         response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
         if settings.ENVIRONMENT == "production" and request.headers.get("X-Forwarded-Proto") == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-        if "/api/v1/auth" in path or "/api/v1/billing" in path:
-            response.headers["Cache-Control"] = "no-store"
+        if any(seg in path for seg in ("/api/v1/auth", "/api/v1/billing", "/api/v1/employees", "/api/v1/company", "/api/v1/super-admin")):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
 
         return response

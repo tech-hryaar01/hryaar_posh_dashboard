@@ -121,10 +121,18 @@ def verify_certificate(certificate_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Invalid certificate: No matching statutory record found.")
 
     comp = emp.company
+    # DPDP Act Data Minimization: mask personal email on public certificate verification
+    raw_email = (emp.email or "").strip()
+    if "@" in raw_email:
+        local, domain = raw_email.split("@", 1)
+        masked_email = f"{local[0]}***@{domain}" if len(local) > 1 else f"***@{domain}"
+    else:
+        masked_email = "***"
+
     return CertificateVerificationOut(
         certificate_id=emp.certificate_id,
         recipient_name=f"{emp.first_name} {emp.last_name}",
-        recipient_email=emp.email,
+        recipient_email=masked_email,
         company_name=comp.name if comp else "Corporate Enterprise",
         department=emp.department,
         score=emp.assessment_score or 85.0,
