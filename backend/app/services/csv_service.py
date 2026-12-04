@@ -20,7 +20,9 @@ class CSVImportService:
 
         try:
             # Parse CSV or Excel with pandas
-            if filename.lower().endswith((".xlsx", ".xls")):
+            if filename.lower().endswith(".xlsx"):
+                df = pd.read_excel(io.BytesIO(file_bytes), engine="openpyxl")
+            elif filename.lower().endswith(".xls"):
                 df = pd.read_excel(io.BytesIO(file_bytes))
             else:
                 try:

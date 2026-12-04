@@ -679,13 +679,19 @@ async def import_csv_data(
     content = await file.read()
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Upload exceeds maximum allowed size of 10MB.")
-    res = CSVImportService.process_csv(
-        file_bytes=content,
-        filename=file.filename,
-        company_id=tenant_id,
-        db=db,
-        user_email=current_user.email
-    )
+    try:
+        res = CSVImportService.process_csv(
+            file_bytes=content,
+            filename=file.filename,
+            company_id=tenant_id,
+            db=db,
+            user_email=current_user.email
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to parse uploaded file '{file.filename}': {str(exc)[:200]}"
+        )
     if res and res.get("status") == "COMPLETED":
         publish_realtime_event(
             db=db,
