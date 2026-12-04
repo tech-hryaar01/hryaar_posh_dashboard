@@ -89,3 +89,14 @@ def test_tc_s08_owasp_security_headers_present():
     assert res.headers.get("X-Content-Type-Options") == "nosniff"
     assert res.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+def test_tc_s09_dpdp_right_to_access_and_no_store_headers():
+    hr_headers = _login("hr@acme.com", "Acme@1234")
+    res = client.get("/api/v1/company/dpdp/export-my-data", headers=hr_headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["dpdp_act_reference"] == "Section 11 - Right to Access Personal Data"
+    assert data["user_account"]["email"] == "hr@acme.com"
+    assert "no-store" in (res.headers.get("Cache-Control") or "")
+

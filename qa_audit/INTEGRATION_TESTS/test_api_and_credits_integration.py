@@ -100,14 +100,14 @@ def test_tc_i05_webinar_mail_and_reminders_n8n_response_contract():
     assert m_res.status_code == 200
     assert m_res.json()["n8n"]["n8n_status"] == "NOT_CONFIGURED"
 
-    # Trigger 7-day reminder with invalid URL scheme -> graceful INVALID_URL_SCHEME
+    # Trigger 7-day reminder with client-supplied URL -> ignored (server-managed N8N_MAIL_WEBHOOK_URL only, zero SSRF)
     r_res = client.post(
         f"/api/v1/dashboard/webinars/{wid}/trigger-reminders",
         headers=hr_headers,
         json={"reminder_type": "7_DAYS", "n8n_webhook_url": "ftp://invalid.hook"},
     )
     assert r_res.status_code == 200
-    assert r_res.json()["n8n"]["n8n_status"] == "INVALID_URL_SCHEME"
+    assert r_res.json()["n8n"]["n8n_status"] != "INVALID_URL_SCHEME"
 
 
 def test_tc_i06_billing_checkout_input_validation():
