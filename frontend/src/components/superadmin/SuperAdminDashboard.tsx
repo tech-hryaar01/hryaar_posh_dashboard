@@ -65,8 +65,8 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Provision and manage administrator access across partner and client accounts.',
   },
   subscriptions: {
-    title: 'Commercial Plans',
-    subtitle: 'Subscription tiers, seat thresholds, storage limits, and active plan distribution.',
+    title: 'User Credits & Approvals',
+    subtitle: 'Manage organisation employee credit quotas and approve incoming credit requests.',
   },
   requests: {
     title: 'Client Service Requests & CSVs',
@@ -597,7 +597,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
               { id: 'companies', label: 'Organisations', icon: Building2, count: companies.length },
               { id: 'requests', label: 'Client CSVs', icon: FileSpreadsheet, count: serviceRequests.filter((r) => r.status === 'PENDING').length },
               { id: 'users', label: 'Users', icon: Users2, count: usersList.length },
-              { id: 'subscriptions', label: 'Plans', icon: CreditCard },
+              { id: 'subscriptions', label: 'Credits & Approvals', icon: CreditCard },
               { id: 'health', label: 'Health', icon: Server },
               { id: 'audit', label: 'Audit Log', icon: FileText },
             ].map((item) => {
@@ -1369,115 +1369,127 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             </div>
           )}
 
-          {/* TAB 5: SUBSCRIPTIONS & PAYMENTS */}
+          {/* TAB 5: USER CREDITS & APPROVALS */}
           {currentTab === 'subscriptions' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs font-medium text-slate-500">Collected Revenue (INR)</div>
+                  <div className="text-xs font-medium text-slate-500">Total Allocated User Credits</div>
                   <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                    ₹{(billingSummary?.total_collected_inr || 0).toLocaleString()}
+                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.assigned_seat_quota || 1500), 0).toLocaleString()}
                   </div>
                 </div>
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs font-medium text-slate-500">Collected Revenue (USD)</div>
+                  <div className="text-xs font-medium text-slate-500">Active Employees Enrolled</div>
                   <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                    ${(billingSummary?.total_collected_usd || 0).toLocaleString()}
+                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.employees_count || 0), 0).toLocaleString()}
                   </div>
                 </div>
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs font-medium text-slate-500">Paid Invoices</div>
-                  <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                    {billingSummary?.paid_invoices_count || 0}
+                  <div className="text-xs font-medium text-slate-500">Pending Credit Approvals</div>
+                  <div className="text-2xl font-semibold text-amber-600 tabular-nums mt-1">
+                    {serviceRequests.filter((r: any) => r.request_type === 'CREDIT_APPROVAL_REQUEST' && r.status === 'PENDING').length}
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {plans.map((p) => (
-                  <div
-                    key={p.id}
-                    className="p-5 rounded-xl bg-white border border-slate-200 flex flex-col justify-between space-y-4"
-                  >
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                        {p.name}
-                      </div>
-                      <h3 className="text-base font-semibold text-slate-900 mt-0.5">{p.display_name}</h3>
-                      <div className="mt-3 text-2xl font-semibold text-slate-900 tabular-nums">
-                        ${p.price_monthly}
-                        <span className="text-xs font-normal text-slate-500"> / mo</span>
-                      </div>
-
-                      <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">Seat limit</span>
-                          <span className="font-medium text-slate-900 tabular-nums">
-                            {p.max_employees > 0 ? p.max_employees.toLocaleString() : 'Unlimited'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">Storage cap</span>
-                          <span className="font-medium text-slate-900 tabular-nums">{p.storage_limit_mb} MB</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">Organisations</span>
-                          <span className="font-medium text-slate-900 tabular-nums">
-                            {companies.filter((c) => c.subscription_plan_id === p.id).length}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100">
-                      <StatusPill status="ACTIVE" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
+              {/* Pending Credit Approval Notices */}
               <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-900">Payment Transactions &amp; Invoices</h3>
-                  <span className="text-xs text-slate-500">Razorpay / Stripe / Sandbox Ledger</span>
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Client Credit Approval Notices</h3>
+                    <p className="text-xs text-slate-500">Approve or reject additional user credit requests sent by client organisations.</p>
+                  </div>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {serviceRequests.filter((r: any) => r.request_type === 'CREDIT_APPROVAL_REQUEST').length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500">
+                      No credit approval notices from clients yet.
+                    </div>
+                  ) : (
+                    serviceRequests
+                      .filter((r: any) => r.request_type === 'CREDIT_APPROVAL_REQUEST')
+                      .map((req: any) => (
+                        <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900">{req.company_name}</span>
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                +{req.row_count || 0} User Credits
+                              </span>
+                              <StatusPill status={req.status} />
+                            </div>
+                            <p className="text-xs text-slate-600">{req.description}</p>
+                            <div className="text-[11px] text-slate-400">
+                              Requested by {req.submitted_by_name} ({req.submitted_by_email})
+                            </div>
+                          </div>
+                          {req.status === 'PENDING' && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                onClick={async () => {
+                                  await apiClient.patch(`/super-admin/service-requests/${req.id}`, {
+                                    status: 'APPROVED',
+                                    admin_notes: 'Approved by Super Admin',
+                                  });
+                                  loadAllData();
+                                }}
+                                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer"
+                              >
+                                Approve &amp; Grant +{req.row_count || 0}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  await apiClient.patch(`/super-admin/service-requests/${req.id}`, {
+                                    status: 'REJECTED',
+                                    admin_notes: 'Rejected by Super Admin',
+                                  });
+                                  loadAllData();
+                                }}
+                                className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                  )}
+                </div>
+              </div>
+
+              {/* Organisation Credit Quotas */}
+              <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-slate-900">Organisation User Credit Quotas</h3>
+                  <span className="text-xs text-slate-500">{clientOrgs.length} Client Organisations</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 font-medium border-b border-slate-200">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                       <tr>
-                        <th className="py-2.5 px-5">Invoice</th>
-                        <th className="py-2.5 px-4">Organisation</th>
-                        <th className="py-2.5 px-4">Description</th>
-                        <th className="py-2.5 px-4">Gateway</th>
-                        <th className="py-2.5 px-4">Amount</th>
-                        <th className="py-2.5 px-5">Status</th>
+                        <th className="px-5 py-3 font-semibold">Organisation</th>
+                        <th className="px-5 py-3 font-semibold">Allocated Credits</th>
+                        <th className="px-5 py-3 font-semibold">Enrolled Employees</th>
+                        <th className="px-5 py-3 font-semibold">Remaining Credits</th>
+                        <th className="px-5 py-3 font-semibold">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {billingSummary?.transactions?.length > 0 ? (
-                        billingSummary.transactions.map((tx: any) => (
-                          <tr key={tx.id} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 px-5 font-mono text-[11px] font-medium text-slate-900">
-                              {tx.invoice_number || tx.order_id}
-                            </td>
-                            <td className="py-2.5 px-4 font-medium text-slate-800">{tx.company_name}</td>
-                            <td className="py-2.5 px-4 text-slate-600">{tx.description}</td>
-                            <td className="py-2.5 px-4 text-slate-600">{tx.provider}</td>
-                            <td className="py-2.5 px-4 font-mono font-medium text-slate-900 tabular-nums">
-                              {tx.currency} {tx.amount.toLocaleString()}
-                            </td>
-                            <td className="py-2.5 px-5">
-                              <StatusPill status={tx.status === 'PAID' ? 'ACTIVE' : tx.status} />
-                            </td>
+                      {clientOrgs.map((c: any) => {
+                        const quota = c.assigned_seat_quota || 1500;
+                        const used = c.employees_count || 0;
+                        const remaining = Math.max(0, quota - used);
+                        return (
+                          <tr key={c.id} className="hover:bg-slate-50/70">
+                            <td className="px-5 py-3.5 font-semibold text-slate-900">{c.name}</td>
+                            <td className="px-5 py-3.5 tabular-nums font-medium text-slate-800">{quota.toLocaleString()}</td>
+                            <td className="px-5 py-3.5 tabular-nums text-slate-700">{used.toLocaleString()}</td>
+                            <td className="px-5 py-3.5 tabular-nums font-semibold text-emerald-700">{remaining.toLocaleString()}</td>
+                            <td className="px-5 py-3.5"><StatusPill status={c.status || 'ACTIVE'} /></td>
                           </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={6} className="py-6 text-center text-slate-400">
-                            No payment transactions recorded yet.
-                          </td>
-                        </tr>
-                      )}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
