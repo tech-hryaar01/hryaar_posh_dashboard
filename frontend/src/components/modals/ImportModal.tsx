@@ -132,11 +132,36 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         )}
 
         {result && (
-          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              Successfully processed {result.successful_rows ?? result.total_rows ?? result.total_records ?? result.processed_count ?? 0} employee records.
-            </span>
+          <div
+            className={`p-3 rounded-lg text-xs font-medium space-y-1.5 border ${
+              (result.successful_rows ?? 0) > 0
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {(result.successful_rows ?? 0) > 0 ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              )}
+              <span>
+                Processed {result.successful_rows ?? 0} of {result.total_rows ?? 0} employee records
+                {result.failed_rows > 0 ? ` (${result.failed_rows} skipped/failed)` : ''}.
+              </span>
+            </div>
+            {Array.isArray(result.errors) && result.errors.length > 0 && (
+              <div className="pl-6 text-[11px] text-rose-700 space-y-0.5">
+                {result.errors.map((e: string, i: number) => (
+                  <div key={i}>• {e}</div>
+                ))}
+              </div>
+            )}
+            {(result.successful_rows ?? 0) === 0 && Array.isArray(result.detected_columns) && (
+              <div className="pl-6 text-[11px] text-amber-800">
+                Detected columns: {result.detected_columns.join(', ')}
+              </div>
+            )}
           </div>
         )}
 

@@ -202,11 +202,13 @@ class CSVImportService:
             db.commit()
 
             return {
-                "success": True,
+                "success": successful_rows > 0,
                 "import_job_id": import_job.id,
                 "total_rows": total_rows,
                 "successful_rows": successful_rows,
-                "failed_rows": failed_rows
+                "failed_rows": failed_rows,
+                "errors": errors[:5],
+                "detected_columns": list(df.columns),
             }
         except Exception as e:
             db.rollback()
