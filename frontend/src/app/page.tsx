@@ -42,8 +42,10 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRealtime } from '@/lib/realtime';
+import { useLanguage } from '@/lib/i18n';
 
 export default function Home() {
+  const { t, lang } = useLanguage();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [user, setUser] = useState<any>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -962,11 +964,13 @@ export default function Home() {
                     </div>
 
                     <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
-                      {activeCompany?.welcome_message || 'Statutory Sensitization & Assessment Dashboard'}
+                      {lang === 'mr'
+                        ? `${t('dashboard.welcome_prefix')} ${activeCompany?.name || ''} ${t('dashboard.welcome_suffix')}`
+                        : (activeCompany?.welcome_message || 'Statutory Sensitization & Assessment Dashboard')}
                     </h2>
 
                     <p className="text-xs text-slate-500 mt-1.5 max-w-2xl font-medium leading-relaxed">
-                      Corporate monitoring under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013. Monitor employee progress, live webinars, and maintain audit records.
+                      {t('dashboard.welcome_desc')}
                     </p>
                   </div>
                 </div>

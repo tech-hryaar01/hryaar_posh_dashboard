@@ -9,6 +9,7 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useLanguage } from '@/lib/i18n';
 
 interface KPICardsProps {
   kpis: {
@@ -21,9 +22,10 @@ interface KPICardsProps {
 }
 
 export const KPICards: React.FC<KPICardsProps> = ({ kpis }) => {
+  const { t } = useLanguage();
   const cards = [
     {
-      label: 'Number of Employees / Learners',
+      label: t('kpi.total_employees'),
       metric: kpis.total_employees.toLocaleString(),
       subMetric: '100% Eligible Staff',
       fraction: `${kpis.total_employees.toLocaleString()} Total Learners`,
@@ -36,7 +38,7 @@ export const KPICards: React.FC<KPICardsProps> = ({ kpis }) => {
       progressBarColor: 'bg-gradient-to-r from-blue-600 to-indigo-600',
     },
     {
-      label: 'Completion Rate',
+      label: t('kpi.completion_rate'),
       metric: `${kpis.training_completed_pct}%`,
       subMetric: `${kpis.training_completed.toLocaleString()} of ${kpis.total_employees.toLocaleString()} Completed Modules`,
       fraction: `${kpis.training_completed.toLocaleString()} Learners Completed`,
@@ -49,7 +51,7 @@ export const KPICards: React.FC<KPICardsProps> = ({ kpis }) => {
       progressBarColor: 'bg-gradient-to-r from-emerald-500 to-teal-600',
     },
     {
-      label: 'Assessment Success Rate',
+      label: t('kpi.assessment_rate'),
       metric: `${kpis.assessment_completed_pct}%`,
       subMetric: `${kpis.assessment_completed.toLocaleString()} Passed (≥70% Benchmark)`,
       fraction: `${kpis.assessment_completed.toLocaleString()} Passed Assessment`,

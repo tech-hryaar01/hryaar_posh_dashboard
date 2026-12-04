@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 import { formatDateTimeShort, formatDate } from '@/lib/dateUtils';
 
 interface Webinar {
@@ -50,6 +51,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   companyName,
   onRefresh,
 }) => {
+  const { t } = useLanguage();
   const [selectedWebinarForBroadcast, setSelectedWebinarForBroadcast] = useState<Webinar | null>(null);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [broadcastSuccessMessage, setBroadcastSuccessMessage] = useState<string | null>(null);
@@ -116,7 +118,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Live Sensitization Webinars &amp; Automated Reminders
+            {t('webinars.title')}
           </h2>
         </div>
 
@@ -144,7 +146,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                 <Video className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Live Webinars</h3>
+                <h3 className="text-base font-bold text-slate-900">{t('webinars.live_box')}</h3>
                 <p className="text-[11px] text-slate-500 font-medium">
                   Statutory PoSH workshops &amp; roster invitations
                 </p>
@@ -250,7 +252,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                 <BellRing className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Automated Reminders</h3>
+                <h3 className="text-base font-bold text-slate-900">{t('webinars.reminders_box')}</h3>
                 <p className="text-[11px] text-slate-500 font-medium">
                   7-Day &amp; 2-Day prior reminder mailers to employee list
                 </p>

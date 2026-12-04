@@ -21,6 +21,7 @@ import {
   FileText
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 import { RazorpayCheckoutModal } from '@/components/modals/RazorpayCheckoutModal';
 import { formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
@@ -35,6 +36,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
   companyName,
   onRefreshData,
 }) => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'csv' | 'add_employee' | 'concern' | 'history'>('csv');
   const [creditInfo, setCreditInfo] = useState<any>({
     credits_total: 1500,
@@ -307,14 +309,14 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
               className="px-4 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl text-xs font-bold shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
             >
               <Send className="w-4 h-4" />
-              <span>Request Credits (Notify Super Admin &amp; Partner)</span>
+              <span>{t('credits.request_btn')}</span>
             </button>
             <button
               onClick={handleDownloadTemplate}
               className="px-4 py-3 bg-white/10 hover:bg-white/15 text-white border border-white/20 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>Sample CSV Template</span>
+              <span>{t('credits.sample_csv')}</span>
             </button>
           </div>
         </div>
@@ -352,7 +354,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>Upload CSV Roster</span>
+          <span>{t('credits.upload_tab')}</span>
         </button>
 
         <button
@@ -364,7 +366,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           }`}
         >
           <UserPlus className="w-4 h-4" />
-          <span>Add Employee Request</span>
+          <span>{t('credits.add_emp_tab')}</span>
         </button>
 
         <button
