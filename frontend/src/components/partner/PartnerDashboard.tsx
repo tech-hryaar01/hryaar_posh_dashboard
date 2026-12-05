@@ -1029,12 +1029,28 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
                           {req.request_type}
                         </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${req.status === 'PENDING' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          req.status === 'PENDING'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : req.status === 'REJECTED'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}>
                           {req.status}
                         </span>
+                        {typeof req.remaining_credits === 'number' && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                            Remaining Credits: {req.remaining_credits.toLocaleString()} / {(req.assigned_seat_quota || 1500).toLocaleString()}
+                          </span>
+                        )}
                       </div>
                       <div className="text-sm font-semibold text-slate-800">{req.title}</div>
                       <p className="text-xs text-slate-600">{req.description}</p>
+                      {req.admin_notes && (
+                        <div className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 mt-1">
+                          <span className="font-semibold">Super Admin Note:</span> {req.admin_notes}
+                        </div>
+                      )}
                       <div className="text-[11px] text-slate-400">
                         Submitted by {req.submitted_by_name} ({req.submitted_by_email})
                       </div>
