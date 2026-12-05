@@ -355,6 +355,41 @@ def get_webinars(
     current_user: User = Depends(get_current_user)
 ):
     tenant_id = get_tenant_company_id(company_id, current_user, db)
+    existing = db.query(Webinar).filter(Webinar.company_id == tenant_id).order_by(Webinar.session_time.desc()).all()
+    if existing or not tenant_id:
+        return existing
+
+    # Ensure every client organisation automatically receives the platform's statutory PoSH webinar schedule
+    from datetime import timedelta
+    now = datetime.utcnow()
+    defaults = [
+        Webinar(
+            company_id=tenant_id,
+            title="Statutory PoSH Workplace Sensitization Workshop (All Employees)",
+            speaker="Adv. Meera Deshmukh (External PoSH Counsel)",
+            session_time=now + timedelta(days=10),
+            duration_minutes=60,
+            meeting_url="https://meet.hryaar.com/posh-sensitization-live",
+            status="SCHEDULED",
+            attendees_count=0,
+            auto_reminder_7d_enabled=True,
+            auto_reminder_2d_enabled=True,
+        ),
+        Webinar(
+            company_id=tenant_id,
+            title="Managers & IC Orientation: Prevention & Redressal under PoSH Act 2013",
+            speaker="HRYAAR Legal & Compliance Faculty",
+            session_time=now + timedelta(days=24),
+            duration_minutes=45,
+            meeting_url="https://meet.hryaar.com/posh-managers-session",
+            status="SCHEDULED",
+            attendees_count=0,
+            auto_reminder_7d_enabled=True,
+            auto_reminder_2d_enabled=True,
+        ),
+    ]
+    db.add_all(defaults)
+    db.commit()
     return db.query(Webinar).filter(Webinar.company_id == tenant_id).order_by(Webinar.session_time.desc()).all()
 
 def _dispatch_n8n_mail_webhook(webhook_url: Optional[str], event_payload: dict) -> dict:
