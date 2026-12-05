@@ -1060,30 +1060,26 @@ def update_service_request_status(
     db: Session = Depends(get_db),
     admin: User = Depends(require_super_admin)
 ):
-    """Super Admin review action on client service request with optional automated CSV ingestion."""
-    req = db.query(ClientServiceRequest).filter(ClientServiceRequest.id == request_id).first()
+    """Super Admin review action on client service request with atomic credit verification & deduction."""
+    req = db.query(ClientServiceRequest).filter(ClientServiceRequest.id == request_id).with_for_update().first()
     if not req:
         raise HTTPException(status_code=404, detail="Service request not found")
 
     old_status = req.status
-    req.status = payload.status
-    if payload.admin_notes:
-        req.admin_notes = payload.admin_notes
-    req.updated_at = datetime.utcnow()
+    is_new_approval = (
+        payload.status in ["APPROVED", "COMPLETED"]
+        and old_status not in ["APPROVED", "COMPLETED"]
+    )
 
-    comp = db.query(Company).filter(Company.id == req.company_id).first()
-    comp_name = comp.name if comp else req.company_id
+    locked_comp = db.query(Company).filter(Company.id == req.company_id).with_for_update().first()
+    comp_name = locked_comp.name if locked_comp else req.company_id
 
     ingested_count = 0
     credits_granted = 0
-    # Auto-grant user credits if Super Admin approves a CREDIT_APPROVAL_REQUEST (idempotent)
-    if (
-        payload.status in ["APPROVED", "COMPLETED"]
-        and old_status not in ["APPROVED", "COMPLETED"]
-        and req.request_type == "CREDIT_APPROVAL_REQUEST"
-        and (req.row_count or 0) > 0
-    ):
-        locked_comp = db.query(Company).filter(Company.id == req.company_id).with_for_update().first()
+    credits_deducted = 0
+
+    # 1. CREDIT_APPROVAL_REQUEST: Atomically grant additional credits (idempotent)
+    if is_new_approval and req.request_type == "CREDIT_APPROVAL_REQUEST" and (req.row_count or 0) > 0:
         if locked_comp:
             prev_quota = locked_comp.assigned_seat_quota or 0
             locked_comp.assigned_seat_quota = prev_quota + int(req.row_count)
@@ -1098,32 +1094,115 @@ def update_service_request_status(
                 details=f"Super Admin approved +{credits_granted} user credits for {locked_comp.name} (quota: {prev_quota} -> {locked_comp.assigned_seat_quota})."
             ))
 
-    # Auto-ingest CSV employees if approved
-    if payload.auto_ingest and payload.status in ["APPROVED", "COMPLETED"] and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
-        try:
-            # Resolve physical filepath from file_url (/static/uploads/filename)
-            rel_path = req.file_url.replace("/static/uploads/", "")
-            full_path = os.path.join(settings.UPLOAD_DIR, rel_path)
-            if os.path.exists(full_path):
-                with open(full_path, "rb") as f:
-                    file_bytes = f.read()
-                res = CSVImportService.process_csv(
-                    file_bytes=file_bytes,
-                    filename=req.filename or "roster.csv",
-                    company_id=req.company_id,
-                    db=db,
-                    user_email=admin.email
-                )
-                ingested_count = res.get("imported_rows", 0)
-        except Exception as e:
-            req.admin_notes = f"{req.admin_notes or ''} [Ingest error: {e}]"
+    # 2. EMPLOYEE_ADD_REQUEST: Atomic credit check + enroll genuinely new employees (1 new employee = 1 credit)
+    elif is_new_approval and req.request_type == "EMPLOYEE_ADD_REQUEST":
+        payload_data = json.loads(req.payload_json) if req.payload_json else {}
+        emp_list = payload_data.get("employees", [])
+        existing_emails = {
+            (e.email or "").strip().lower()
+            for e in db.query(Employee.email).filter(Employee.company_id == req.company_id).all()
+            if e.email
+        }
+        new_emps = []
+        seen_in_batch = set()
+        for item in emp_list:
+            em = (item.get("email") or "").strip().lower()
+            if not em or em in existing_emails or em in seen_in_batch:
+                continue
+            seen_in_batch.add(em)
+            new_emps.append(item)
+
+        quota = (locked_comp.assigned_seat_quota or 0) if locked_comp else 0
+        used_now = db.query(Employee).filter(Employee.company_id == req.company_id).count()
+        remaining_now = max(0, quota - used_now)
+
+        if len(new_emps) > remaining_now:
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Insufficient credits for {comp_name}: approving {len(new_emps)} new employee(s) "
+                    f"requires {len(new_emps)} credit(s), but only {remaining_now} credit(s) remaining. "
+                    f"Request remains PENDING until more credits are allocated."
+                ),
+            )
+
+        for item in new_emps:
+            full_name = (item.get("name") or item.get("email") or "Employee").strip()
+            parts = full_name.split(" ", 1)
+            fn = parts[0]
+            ln = parts[1] if len(parts) > 1 else ""
+            emp_code = f"EMP-{uuid.uuid4().hex[:6].upper()}"
+            db.add(Employee(
+                company_id=req.company_id,
+                employee_code=emp_code,
+                first_name=fn,
+                last_name=ln,
+                email=(item.get("email") or "").strip().lower(),
+                department=(item.get("department") or "General").strip(),
+                designation=(item.get("designation") or "Team Member").strip(),
+                status="ACTIVE",
+            ))
+        ingested_count = len(new_emps)
+        credits_deducted = len(new_emps)
+        if credits_deducted > 0:
+            db.add(AuditLog(
+                company_id=req.company_id,
+                actor_user_id=admin.id,
+                user_email=admin.email,
+                action="CREDITS_DEDUCTED_ON_APPROVAL",
+                entity_type="ClientServiceRequest",
+                entity_id=req.id,
+                details=(
+                    f"Approved {credits_deducted} new employee(s) for {comp_name}; "
+                    f"deducted {credits_deducted} credit(s) (used: {used_now} -> {used_now + credits_deducted}, "
+                    f"remaining: {max(0, quota - (used_now + credits_deducted))})."
+                ),
+            ))
+
+    # 3. CSV_ROSTER_UPLOAD: Atomic credit check + ingest CSV from private_uploads or UPLOAD_DIR
+    elif is_new_approval and payload.auto_ingest and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
+        quota = (locked_comp.assigned_seat_quota or 0) if locked_comp else 0
+        used_now = db.query(Employee).filter(Employee.company_id == req.company_id).count()
+        remaining_now = max(0, quota - used_now)
+        if (req.row_count or 0) > remaining_now:
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Insufficient credits for {comp_name}: CSV contains {req.row_count} employee(s), "
+                    f"but only {remaining_now} credit(s) remaining. Request remains PENDING."
+                ),
+            )
+        fname = os.path.basename(req.file_url)
+        private_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "private_uploads", fname)
+        public_path = os.path.join(settings.UPLOAD_DIR, fname)
+        full_path = private_path if os.path.exists(private_path) else public_path
+        if os.path.exists(full_path):
+            with open(full_path, "rb") as f:
+                file_bytes = f.read()
+            res = CSVImportService.process_csv(
+                file_bytes=file_bytes,
+                filename=req.filename or "roster.csv",
+                company_id=req.company_id,
+                db=db,
+                user_email=admin.email
+            )
+            used_after_csv = db.query(Employee).filter(Employee.company_id == req.company_id).count()
+            ingested_count = res.get("successful_rows", 0)
+            credits_deducted = max(0, used_after_csv - used_now)
+
+    req.status = payload.status
+    if payload.admin_notes:
+        req.admin_notes = payload.admin_notes
+    req.updated_at = datetime.utcnow()
 
     # Dispatch Realtime push update to Client
     extra_msg = ""
     if credits_granted > 0:
         extra_msg = f" +{credits_granted} user credits added to your account."
     elif ingested_count > 0:
-        extra_msg = f" {ingested_count} employees enrolled."
+        extra_msg = f" {ingested_count} employees enrolled ({credits_deducted} credit(s) used)."
     publish_realtime_event(
         db=db,
         event_type="SERVICE_REQUEST_UPDATED",
@@ -1136,6 +1215,7 @@ def update_service_request_status(
             "status": req.status,
             "ingested_count": ingested_count,
             "credits_granted": credits_granted,
+            "credits_deducted": credits_deducted,
             "admin_notes": req.admin_notes
         }
     )
@@ -1143,11 +1223,19 @@ def update_service_request_status(
     db.commit()
     db.refresh(req)
 
+    final_quota = (locked_comp.assigned_seat_quota or 0) if locked_comp else 0
+    final_used = db.query(Employee).filter(Employee.company_id == req.company_id).count()
+    final_remaining = max(0, final_quota - final_used)
+
     return {
         "status": "success",
         "request_id": req.id,
         "new_status": req.status,
         "ingested_count": ingested_count,
         "credits_granted": credits_granted,
+        "credits_deducted": credits_deducted,
+        "credits_total": final_quota,
+        "credits_used": final_used,
+        "credits_remaining": final_remaining,
         "message": f"Successfully updated request to {payload.status}."
     }

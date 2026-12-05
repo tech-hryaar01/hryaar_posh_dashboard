@@ -1382,7 +1382,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
                   <div className="text-xs font-medium text-slate-500">Active Employees Enrolled</div>
                   <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.employees_count || 0), 0).toLocaleString()}
+                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.total_employees ?? c.employees_count ?? 0), 0).toLocaleString()}
                   </div>
                 </div>
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
@@ -1478,7 +1478,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                     <tbody className="divide-y divide-slate-100">
                       {clientOrgs.map((c: any) => {
                         const quota = c.assigned_seat_quota || 1500;
-                        const used = c.employees_count || 0;
+                        const used = c.total_employees ?? c.employees_count ?? 0;
                         const remaining = Math.max(0, quota - used);
                         return (
                           <tr key={c.id} className="hover:bg-slate-50/70">
@@ -2588,7 +2588,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                 {(() => {
                   const reqComp = companies.find((c: any) => c.id === selectedRequestForReview.company_id);
                   const totalQuota = reqComp?.assigned_seat_quota ?? 1500;
-                  const usedSeats = reqComp?.employees_count ?? 0;
+                  const usedSeats = reqComp?.total_employees ?? reqComp?.employees_count ?? 0;
                   const remainingCredits = Math.max(0, totalQuota - usedSeats);
                   const exceeds = (selectedRequestForReview.row_count || 0) > remainingCredits;
                   return (
