@@ -436,12 +436,13 @@ def mail_all_webinar_attendees(
     db.commit()
     db.refresh(webinar)
 
-    sample_emails = [e.email for e in employees[:5]]
+    sample_emails = [r["email"] for r in recipients[:5]]
     return {
         "status": "success",
         "webinar_id": webinar.id,
         "webinar_title": webinar.title,
         "recipients_count": recipient_count,
+        "recipient_emails": [r["email"] for r in recipients],
         "sample_recipients": sample_emails,
         "sent_at": webinar.last_broadcast_email_sent_at.isoformat(),
         "total_dispatched_to_date": webinar.total_emails_dispatched,
@@ -530,6 +531,7 @@ def trigger_webinar_reminders(
         "reminder_7d_sent_at": webinar.reminder_7d_sent_at.isoformat() if webinar.reminder_7d_sent_at else None,
         "reminder_2d_sent_at": webinar.reminder_2d_sent_at.isoformat() if webinar.reminder_2d_sent_at else None,
         "recipients_count": recipient_count,
+        "recipient_emails": [r["email"] for r in recipients],
         "n8n": n8n_result,
         "dispatched_at": now.isoformat(),
         "message": f"Successfully triggered {reminder_type.replace('_', ' ')} automated reminder to all {recipient_count} employees."

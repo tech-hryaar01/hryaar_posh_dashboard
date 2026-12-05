@@ -58,8 +58,26 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
   const [broadcastError, setBroadcastError] = useState<string | null>(null);
+  const [mailtoBatches, setMailtoBatches] = useState<{ label: string; href: string; count: number }[]>([]);
+  const [lastEmailsList, setLastEmailsList] = useState<string[]>([]);
 
   const formatSessionTime = (isoString: string) => formatDateTimeShort(isoString);
+
+  const buildMailtoBatches = (emails: string[], subject: string, body: string) => {
+    const BATCH_SIZE = 50;
+    const batches: { label: string; href: string; count: number }[] = [];
+    for (let i = 0; i < emails.length; i += BATCH_SIZE) {
+      const slice = emails.slice(i, i + BATCH_SIZE);
+      const bcc = encodeURIComponent(slice.join(','));
+      const href = `mailto:?bcc=${bcc}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      batches.push({
+        label: emails.length > BATCH_SIZE ? `Open Mail Batch ${batches.length + 1} (${i + 1}–${i + slice.length})` : `Open Mail App (${slice.length} BCC)`,
+        href,
+        count: slice.length,
+      });
+    }
+    return batches;
+  };
 
   const handleBroadcastMailAll = async (webinar: Webinar) => {
     setIsBroadcasting(true);
@@ -67,19 +85,26 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
     setBroadcastError(null);
     try {
       const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`, {});
-      const n8nStatus = res.data?.n8n?.n8n_dispatched
-        ? 'Emails triggered via n8n workflow.'
-        : `Logged (${res.data?.n8n?.n8n_status || 'n8n not reachable'}).`;
+      const emails: string[] = res.data?.recipient_emails || [];
+      const subject = `PoSH Webinar Invitation: ${webinar.title}`;
+      const body = `Hello Team,\n\nYou are invited to attend the statutory PoSH Sensitization Webinar:\n\nSession: ${webinar.title}\nSpeaker: ${webinar.speaker}\nDate & Time: ${formatSessionTime(webinar.session_time)}${webinar.meeting_url ? `\nJoin Link: ${webinar.meeting_url}` : ''}\n\nRegards,\n${companyName} HR & Compliance Team`;
+
+      const batches = buildMailtoBatches(emails, subject, body);
+      setMailtoBatches(batches);
+      setLastEmailsList(emails);
+
+      if (batches.length > 0 && typeof window !== 'undefined') {
+        window.location.href = batches[0].href;
+      }
+
       setBroadcastSuccessMessage(
-        `Dispatched to ${res.data.recipients_count || 0} active employees. ${n8nStatus}`
+        emails.length > 0
+          ? `Prepared BCC mailto list for ${emails.length} active employees (${batches.length} batch${batches.length > 1 ? 'es' : ''}).`
+          : 'No active employee emails found in the uploaded roster.'
       );
-      setTimeout(() => {
-        setSelectedWebinarForBroadcast(null);
-        setBroadcastSuccessMessage(null);
-        onRefresh();
-      }, 2200);
+      onRefresh();
     } catch (err: any) {
-      setBroadcastError(err.response?.data?.detail || 'Failed to dispatch broadcast emails');
+      setBroadcastError(err.response?.data?.detail || 'Failed to prepare mailto list');
     } finally {
       setIsBroadcasting(false);
     }
@@ -88,20 +113,30 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const handleTriggerReminder = async (webinarId: string, reminderType: '7_DAYS' | '2_DAYS') => {
     setActionLoadingId(`${webinarId}-${reminderType}`);
     try {
+      const webinar = webinars.find((w) => w.id === webinarId);
       const res = await apiClient.post(`/dashboard/webinars/${webinarId}/trigger-reminders`, {
         reminder_type: reminderType,
         auto_schedule: true,
       });
-      const n8nNote = res.data?.n8n?.n8n_dispatched
-        ? ' via n8n workflow'
-        : '';
+      const emails: string[] = res.data?.recipient_emails || [];
+      const label = reminderType === '7_DAYS' ? '7-Day' : '2-Day';
+      const subject = `${label} Reminder: ${webinar?.title || 'PoSH Sensitization Webinar'}`;
+      const body = `Hello Team,\n\nThis is a ${label.toLowerCase()} reminder to attend our mandatory PoSH Sensitization Webinar:\n\nSession: ${webinar?.title || 'PoSH Webinar'}\nDate & Time: ${webinar ? formatSessionTime(webinar.session_time) : ''}${webinar?.meeting_url ? `\nJoin Link: ${webinar.meeting_url}` : ''}\n\nRegards,\n${companyName} HR & Compliance Team`;
+
+      const batches = buildMailtoBatches(emails, subject, body);
+      setMailtoBatches(batches);
+      setLastEmailsList(emails);
+      if (batches.length > 0 && typeof window !== 'undefined') {
+        window.location.href = batches[0].href;
+      }
+
       setReminderToast(
-        `${reminderType === '7_DAYS' ? '7-Day' : '2-Day'} reminder sent to ${res.data.recipients_count || 0} active employees${n8nNote}!`
+        `${label} reminder mailto opened for ${emails.length} active employees (BCC).`
       );
-      setTimeout(() => setReminderToast(null), 4000);
+      setTimeout(() => setReminderToast(null), 5000);
       onRefresh();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to trigger reminder');
+      alert(err.response?.data?.detail || 'Failed to prepare reminder mailto list');
     } finally {
       setActionLoadingId(null);
     }
@@ -161,10 +196,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
               <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>n8n Mail-to-List Integration (Server-Managed)</span>
+              <span>Direct Mailto List (BCC • All CSV Employees)</span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              Backend Connected
+              Free • Ready
             </span>
           </div>
 
@@ -267,10 +302,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
               <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>n8n Mail-to-List Integration (Server-Managed)</span>
+              <span>Direct Mailto List (BCC • All CSV Employees)</span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              Backend Connected
+              Free • Ready
             </span>
           </div>
 
@@ -399,9 +434,33 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             )}
 
             {broadcastSuccessMessage && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{broadcastSuccessMessage}</span>
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{broadcastSuccessMessage}</span>
+                </div>
+                {mailtoBatches.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {mailtoBatches.map((b, i) => (
+                      <a
+                        key={i}
+                        href={b.href}
+                        className="px-2.5 py-1 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 rounded-lg text-[11px] font-semibold"
+                      >
+                        {b.label}
+                      </a>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(lastEmailsList.join(', '));
+                      }}
+                      className="px-2.5 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-[11px] font-semibold cursor-pointer"
+                    >
+                      Copy All Emails ({lastEmailsList.length})
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
