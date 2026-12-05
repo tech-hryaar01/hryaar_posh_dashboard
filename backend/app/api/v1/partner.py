@@ -496,9 +496,14 @@ def allocate_client_seats(
     current_user: User = Depends(require_permission("partner.licences.allocate"))
 ):
     """
-    Updates seat allocation for a partner's client while strictly preventing over-allocation
-    beyond the partner's available seat capacity or dropping below current active employees.
+    Partners cannot add, remove, allocate, or deallocate client credits.
+    Only Super Admin manages credit allocations.
     """
+    if current_user.role not in ["SUPER_ADMIN", "PLATFORM_ADMIN"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Partners cannot allocate or modify client credits. Only Super Admin manages credit allocations."
+        )
     partner = _resolve_partner(current_user, db)
     # ACID row-level locking on partner record:
     locked_partner = db.query(Company).filter(Company.id == partner.id).with_for_update().first()

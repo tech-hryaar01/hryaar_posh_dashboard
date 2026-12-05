@@ -687,16 +687,6 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedClientForQuota(client);
-                            setUpdatedQuota(quota);
-                          }}
-                          className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                        >
-                          Adjust Seats
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => openClientBrandingModal(client)}
                           className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition-colors cursor-pointer flex items-center gap-1"
                           title="Configure Logo & Brand Theme"
