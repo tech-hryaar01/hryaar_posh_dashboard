@@ -2585,6 +2585,21 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                     <span className="font-bold text-blue-600">{selectedRequestForReview.row_count} employees</span>
                   </div>
                 )}
+                {(() => {
+                  const reqComp = companies.find((c: any) => c.id === selectedRequestForReview.company_id);
+                  const totalQuota = reqComp?.assigned_seat_quota ?? 1500;
+                  const usedSeats = reqComp?.employees_count ?? 0;
+                  const remainingCredits = Math.max(0, totalQuota - usedSeats);
+                  const exceeds = (selectedRequestForReview.row_count || 0) > remainingCredits;
+                  return (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Credits Left for Client:</span>
+                      <span className={`font-bold ${exceeds ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {remainingCredits.toLocaleString()} credits left ({usedSeats.toLocaleString()} / {totalQuota.toLocaleString()} used)
+                      </span>
+                    </div>
+                  );
+                })()}
                 {selectedRequestForReview.filename && (
                   <div className="flex justify-between items-center pt-1 border-t border-slate-200">
                     <span className="text-slate-500">Attached File:</span>
