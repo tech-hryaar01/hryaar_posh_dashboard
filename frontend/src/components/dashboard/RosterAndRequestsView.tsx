@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
-import { RazorpayCheckoutModal } from '@/components/modals/RazorpayCheckoutModal';
 import { formatDateTimeShort, formatTimeAgo } from '@/lib/dateUtils';
 
 interface RosterAndRequestsViewProps {
@@ -48,7 +47,6 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
   });
   const [requestsHistory, setRequestsHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
-  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState<boolean>(false);
 
   // Credit Approval Notice to Super Admin State
   const [isCreditNoticeModalOpen, setIsCreditNoticeModalOpen] = useState<boolean>(false);
@@ -443,14 +441,16 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
                     Your CSV contains <strong>{csvParsedCount} employees</strong>, but your organization only has{' '}
                     <strong>{creditInfo.credits_remaining} credits</strong> remaining.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setIsRazorpayModalOpen(true)}
-                    className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline mt-1 cursor-pointer"
-                  >
-                    <span>Purchase +{csvParsedCount - creditInfo.credits_remaining} credits via Razorpay</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <p className="font-semibold text-amber-950 pt-0.5">
+                    Please contact{' '}
+                    <a
+                      href="mailto:hi@hryaar.com"
+                      className="text-blue-700 underline hover:text-blue-800 font-bold"
+                    >
+                      hi@hryaar.com
+                    </a>{' '}
+                    to purchase more credits.
+                  </p>
                 </div>
               </div>
             )}
@@ -858,20 +858,6 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
           )}
         </div>
       )}
-
-      {/* Razorpay Top-Up Modal */}
-      <RazorpayCheckoutModal
-        isOpen={isRazorpayModalOpen}
-        onClose={() => setIsRazorpayModalOpen(false)}
-        companyId={companyId}
-        companyName={companyName}
-        currentQuota={creditInfo.credits_total}
-        usedCredits={creditInfo.credits_used}
-        onSuccess={(added) => {
-          fetchCreditsAndRequests();
-          if (onRefreshData) onRefreshData();
-        }}
-      />
 
       {/* Credit Approval Notice Modal (Send Notice/Message to Super Admin) */}
       {isCreditNoticeModalOpen && (

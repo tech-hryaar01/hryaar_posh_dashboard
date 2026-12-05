@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     GMAIL_CLIENT_SECRET: Optional[str] = None
     GMAIL_REFRESH_TOKEN: Optional[str] = None
     GMAIL_SENDER: Optional[str] = None
+    CREDIT_ALERT_RECIPIENTS: str = os.getenv("CREDIT_ALERT_RECIPIENTS", "tech@hryaar.com")
 
     # Allowed CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [

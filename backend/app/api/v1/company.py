@@ -1084,6 +1084,38 @@ async def client_upload_csv_roster(
     remaining = max(0, quota - used_credits)
     exceeds_quota = row_count > remaining
 
+    # Automatic Insufficient-Credit Gmail Alert (exclusively to CREDIT_ALERT_RECIPIENTS, deduplicated)
+    if exceeds_quota:
+        additional_needed = row_count - remaining
+        dedup_key = f"credit_alert:{tenant_id}:{filename_clean}:{row_count}"
+        if not distributed_cache.get(dedup_key):
+            distributed_cache.set(dedup_key, True, ttl_seconds=300)
+            alert_emails = [
+                e.strip()
+                for e in (settings.CREDIT_ALERT_RECIPIENTS or "tech@hryaar.com").split(",")
+                if e.strip()
+            ]
+            if alert_emails:
+                try:
+                    from app.services.gmail_service import gmail_service
+                    await gmail_service.send_bulk_emails(
+                        recipients=[{"email": addr, "name": "HRYAAR Admin"} for addr in alert_emails],
+                        subject=f"Insufficient Credits Alert: {comp.name} (+{additional_needed} credits needed)",
+                        body_builder=lambda _r: (
+                            f"Insufficient Credits CSV Upload Alert\n\n"
+                            f"Company Name: {comp.name}\n"
+                            f"Company ID: {comp.id}\n"
+                            f"CSV Filename: {filename_clean}\n"
+                            f"Employees in Uploaded CSV: {row_count}\n"
+                            f"Available Credits Remaining: {remaining}\n"
+                            f"Additional Credits Required: {additional_needed}\n\n"
+                            f"No credits were deducted and no employees were partially imported."
+                        ),
+                    )
+                except Exception:
+                    # Gmail sending failures must never break CSV upload validation
+                    pass
+
     # DPDP Act Sec 8(5): Store PII employee rosters in private non-public directory (never in public /static/uploads/)
     private_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "private_uploads")
     os.makedirs(private_dir, exist_ok=True)
