@@ -62,7 +62,12 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: Optional[str] = None
     PAYMENT_CURRENCY: str = "INR"
     ALLOW_SANDBOX_PAYMENTS: bool = os.getenv("ALLOW_SANDBOX_PAYMENTS", "true").lower() in ("true", "1")
-    N8N_MAIL_WEBHOOK_URL: Optional[str] = os.getenv("N8N_MAIL_WEBHOOK_URL")
+
+    # Direct Gmail API OAuth 2.0 Credentials (configured via Render / environment variables)
+    GMAIL_CLIENT_ID: Optional[str] = None
+    GMAIL_CLIENT_SECRET: Optional[str] = None
+    GMAIL_REFRESH_TOKEN: Optional[str] = None
+    GMAIL_SENDER: Optional[str] = None
 
     # Allowed CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [

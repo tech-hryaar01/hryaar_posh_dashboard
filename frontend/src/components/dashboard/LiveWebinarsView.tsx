@@ -57,89 +57,67 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [broadcastSuccessMessage, setBroadcastSuccessMessage] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
   const [broadcastError, setBroadcastError] = useState<string | null>(null);
-  const [mailtoBatches, setMailtoBatches] = useState<{ label: string; href: string; gmailHref: string; count: number }[]>([]);
-  const [lastEmailsList, setLastEmailsList] = useState<string[]>([]);
-  const [copiedEmails, setCopiedEmails] = useState(false);
 
   const formatSessionTime = (isoString: string) => formatDateTimeShort(isoString);
 
-  const buildMailtoBatches = (emails: string[], subject: string, body: string) => {
-    const BATCH_SIZE = 50;
-    const batches: { label: string; href: string; gmailHref: string; count: number }[] = [];
-    for (let i = 0; i < emails.length; i += BATCH_SIZE) {
-      const slice = emails.slice(i, i + BATCH_SIZE);
-      const bcc = encodeURIComponent(slice.join(','));
-      const href = `mailto:?bcc=${bcc}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${bcc}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      batches.push({
-        label: emails.length > BATCH_SIZE ? `Batch ${batches.length + 1} (${i + 1}–${i + slice.length})` : `Open in Gmail (${slice.length} BCC)`,
-        href,
-        gmailHref,
-        count: slice.length,
-      });
-    }
-    return batches;
-  };
-
   const handleBroadcastMailAll = async (webinar: Webinar) => {
+    if (isBroadcasting) return;
     setIsBroadcasting(true);
     setBroadcastSuccessMessage(null);
     setBroadcastError(null);
     try {
       const res = await apiClient.post(`/dashboard/webinars/${webinar.id}/mail-all`, {});
-      const emails: string[] = res.data?.recipient_emails || [];
-      const subject = `PoSH Webinar Invitation: ${webinar.title}`;
-      const body = `Hello Team,\n\nYou are invited to attend the statutory PoSH Sensitization Webinar:\n\nSession: ${webinar.title}\nSpeaker: ${webinar.speaker}\nDate & Time: ${formatSessionTime(webinar.session_time)}${webinar.meeting_url ? `\nJoin Link: ${webinar.meeting_url}` : ''}\n\nRegards,\n${companyName} HR & Compliance Team`;
-
-      const batches = buildMailtoBatches(emails, subject, body);
-      setMailtoBatches(batches);
-      setLastEmailsList(emails);
-
-      if (batches.length > 0 && typeof window !== 'undefined') {
-        window.open(batches[0].gmailHref, '_blank', 'noopener,noreferrer');
+      const sent = res.data?.sent_count ?? 0;
+      const failed = res.data?.failed_count ?? 0;
+      const skipped = res.data?.skipped_count ?? 0;
+      if (sent === 0 && failed > 0) {
+        const firstErr = Array.isArray(res.data?.errors) && res.data.errors[0] ? ` (${res.data.errors[0]})` : '';
+        setBroadcastError(`Failed to send ${failed} email(s) via Gmail API.${firstErr}`);
+      } else {
+        setBroadcastSuccessMessage(
+          `Sent ${sent} email(s) via Gmail API` +
+            (failed > 0 ? ` • ${failed} failed` : '') +
+            (skipped > 0 ? ` • ${skipped} skipped` : '') +
+            '.'
+        );
       }
-
-      setBroadcastSuccessMessage(
-        emails.length > 0
-          ? `Prepared BCC mailto list for ${emails.length} active employees (${batches.length} batch${batches.length > 1 ? 'es' : ''}).`
-          : 'No active employee emails found in the uploaded roster.'
-      );
       onRefresh();
     } catch (err: any) {
-      setBroadcastError(err.response?.data?.detail || 'Failed to prepare mailto list');
+      setBroadcastError(err.response?.data?.detail || 'Gmail API delivery failed. Please check Gmail OAuth configuration.');
     } finally {
       setIsBroadcasting(false);
     }
   };
 
   const handleTriggerReminder = async (webinarId: string, reminderType: '7_DAYS' | '2_DAYS') => {
-    setActionLoadingId(`${webinarId}-${reminderType}`);
+    const key = `${webinarId}-${reminderType}`;
+    if (actionLoadingId) return;
+    setActionLoadingId(key);
+    setReminderToast(null);
+    setReminderError(null);
     try {
-      const webinar = webinars.find((w) => w.id === webinarId);
       const res = await apiClient.post(`/dashboard/webinars/${webinarId}/trigger-reminders`, {
         reminder_type: reminderType,
-        auto_schedule: true,
       });
-      const emails: string[] = res.data?.recipient_emails || [];
+      const sent = res.data?.sent_count ?? 0;
+      const failed = res.data?.failed_count ?? 0;
       const label = reminderType === '7_DAYS' ? '7-Day' : '2-Day';
-      const subject = `${label} Reminder: ${webinar?.title || 'PoSH Sensitization Webinar'}`;
-      const body = `Hello Team,\n\nThis is a ${label.toLowerCase()} reminder to attend our mandatory PoSH Sensitization Webinar:\n\nSession: ${webinar?.title || 'PoSH Webinar'}\nDate & Time: ${webinar ? formatSessionTime(webinar.session_time) : ''}${webinar?.meeting_url ? `\nJoin Link: ${webinar.meeting_url}` : ''}\n\nRegards,\n${companyName} HR & Compliance Team`;
-
-      const batches = buildMailtoBatches(emails, subject, body);
-      setMailtoBatches(batches);
-      setLastEmailsList(emails);
-      if (batches.length > 0 && typeof window !== 'undefined') {
-        window.open(batches[0].gmailHref, '_blank', 'noopener,noreferrer');
+      if (sent === 0 && failed > 0) {
+        const firstErr = Array.isArray(res.data?.errors) && res.data.errors[0] ? ` (${res.data.errors[0]})` : '';
+        setReminderError(`${label} reminder failed for ${failed} employee(s).${firstErr}`);
+      } else {
+        setReminderToast(
+          `${label} reminder: Sent ${sent} email(s) via Gmail API` +
+            (failed > 0 ? ` (${failed} failed)` : '') +
+            '.'
+        );
+        setTimeout(() => setReminderToast(null), 5000);
       }
-
-      setReminderToast(
-        `${label} reminder mailto opened for ${emails.length} active employees (BCC).`
-      );
-      setTimeout(() => setReminderToast(null), 5000);
       onRefresh();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to prepare reminder mailto list');
+      setReminderError(err.response?.data?.detail || 'Failed to send reminder via Gmail API.');
     } finally {
       setActionLoadingId(null);
     }
@@ -166,11 +144,19 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
         </div>
       </div>
 
-      {/* Reminder Toast */}
+      {/* Reminder Toast & Error */}
       {reminderToast && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-3 shadow-xs">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{reminderToast}</span>
+        </div>
+      )}
+      {reminderError && (
+        <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-medium flex items-center justify-between gap-3 shadow-xs">
+          <span>{reminderError}</span>
+          <button type="button" onClick={() => setReminderError(null)} className="p-1 hover:bg-rose-100 rounded-lg cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -199,10 +185,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
               <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>Direct Mailto List (BCC • All CSV Employees)</span>
+              <span>Gmail API Direct Delivery (Individual Emails)</span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              Free • Ready
+              OAuth 2.0 Ready
             </span>
           </div>
 
@@ -305,10 +291,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
               <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>Direct Mailto List (BCC • All CSV Employees)</span>
+              <span>Gmail API Direct Delivery (Individual Emails)</span>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              Free • Ready
+              OAuth 2.0 Ready
             </span>
           </div>
 
@@ -426,8 +412,8 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              This will open your email app with all active employees from the uploaded CSV in{' '}
-              <strong>BCC</strong> for <strong>{companyName}</strong>.
+              This will send individual webinar invitation emails via the official <strong>Gmail API</strong> to all active employees in{' '}
+              <strong>{companyName}</strong>.
             </p>
 
             {broadcastError && (
@@ -437,51 +423,9 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             )}
 
             {broadcastSuccessMessage && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium space-y-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{broadcastSuccessMessage}</span>
-                </div>
-                {mailtoBatches.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={mailtoBatches[0].gmailHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-[11px] font-bold"
-                      >
-                        Open Batch 1 in Gmail Web
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(lastEmailsList.join(', '));
-                          setCopiedEmails(true);
-                          setTimeout(() => setCopiedEmails(false), 2500);
-                        }}
-                        className="px-3 py-1.5 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-[11px] font-bold cursor-pointer"
-                      >
-                        {copiedEmails ? 'Copied All Emails!' : `Copy All Emails (${lastEmailsList.length})`}
-                      </button>
-                    </div>
-                    {mailtoBatches.length > 1 && (
-                      <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pt-1 border-t border-emerald-200/70">
-                        {mailtoBatches.map((b, i) => (
-                          <a
-                            key={i}
-                            href={b.gmailHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 rounded-lg text-[11px] font-semibold"
-                          >
-                            Gmail {b.label}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{broadcastSuccessMessage}</span>
               </div>
             )}
 

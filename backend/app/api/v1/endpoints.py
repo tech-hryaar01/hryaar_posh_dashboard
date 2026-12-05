@@ -15,6 +15,7 @@ from app.schemas.schemas import (
     AssessmentBandStat, ProgramStage, WebinarOut, ComplianceDocOut, RecentActivityOut
 )
 from app.services.csv_service import CSVImportService
+from app.services.gmail_service import gmail_service, GmailConfigError, GmailAuthError, GmailServiceError
 from app.services.event_bus import publish_realtime_event
 
 router = APIRouter()
@@ -392,34 +393,16 @@ def get_webinars(
     db.commit()
     return db.query(Webinar).filter(Webinar.company_id == tenant_id).order_by(Webinar.session_time.desc()).all()
 
-def _dispatch_n8n_mail_webhook(webhook_url: Optional[str], event_payload: dict) -> dict:
-    """Dispatches structured Mail-to-List payload to the backend-configured n8n webhook URL."""
-    target_url = (webhook_url or settings.N8N_MAIL_WEBHOOK_URL or "").strip()
-    if not target_url:
-        return {"n8n_dispatched": False, "n8n_status": "NOT_CONFIGURED"}
-    if not (target_url.startswith("https://") or target_url.startswith("http://localhost") or target_url.startswith("http://127.0.0.1")):
-        return {"n8n_dispatched": False, "n8n_status": "INVALID_URL_SCHEME"}
-    try:
-        import httpx
-        resp = httpx.post(target_url, json=event_payload, timeout=10.0)
-        return {
-            "n8n_dispatched": resp.status_code < 400,
-            "n8n_status": f"HTTP_{resp.status_code}",
-        }
-    except Exception as exc:
-        return {"n8n_dispatched": False, "n8n_status": f"ERROR: {str(exc)[:120]}"}
-
-
 @router.post("/dashboard/webinars/{webinar_id}/mail-all")
-def mail_all_webinar_attendees(
+async def mail_all_webinar_attendees(
     webinar_id: str,
     payload: Optional[dict] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("company.training.assign"))
 ):
     """
-    Sends webinar broadcast email to all ACTIVE employees with non-empty emails
-    belonging to the authenticated company via the backend-configured n8n webhook.
+    Sends individual webinar invitation emails to all ACTIVE employees with valid
+    email addresses belonging to the authenticated company via the official Gmail API.
     """
     tenant_id = get_tenant_company_id(None, current_user, db)
     webinar = db.query(Webinar).filter(Webinar.id == webinar_id, Webinar.company_id == tenant_id).first()
@@ -427,6 +410,7 @@ def mail_all_webinar_attendees(
         raise HTTPException(status_code=404, detail="Webinar session not found")
 
     comp = db.query(Company).filter(Company.id == tenant_id).first()
+    company_name = comp.name if comp else "Your Organisation"
     employees = (
         db.query(Employee)
         .filter(
@@ -438,73 +422,109 @@ def mail_all_webinar_attendees(
         .all()
     )
     recipients = [
-        {"email": e.email.strip(), "name": f"{e.first_name} {e.last_name}".strip()}
+        {"email": (e.email or "").strip(), "name": f"{e.first_name} {e.last_name}".strip()}
         for e in employees
-        if e.email and e.email.strip()
     ]
-    recipient_count = len(recipients)
 
-    n8n_result = _dispatch_n8n_mail_webhook(
-        None,
-        {
-            "recipients": recipients,
-            "event": "WEBINAR_MAIL_TO_LIST",
-            "company_id": tenant_id,
-            "company_name": comp.name if comp else tenant_id,
-            "webinar_title": webinar.title,
-            "triggered_by": current_user.email,
-            "triggered_at": datetime.utcnow().isoformat() + "Z",
-        },
-    )
+    session_str = webinar.session_time.strftime("%d %b %Y, %I:%M %p UTC") if webinar.session_time else "Scheduled"
+    subject = f"PoSH Webinar Invitation: {webinar.title}"
 
-    webinar.last_broadcast_email_sent_at = datetime.utcnow()
-    webinar.total_emails_dispatched = (webinar.total_emails_dispatched or 0) + recipient_count
-    
+    def _build_body(rec: dict) -> str:
+        greeting = f"Hello {rec['name']}," if rec.get("name") else "Hello,"
+        lines = [
+            greeting,
+            "",
+            f"You are invited to attend the statutory PoSH Sensitization Webinar for {company_name}:",
+            "",
+            f"Session: {webinar.title}",
+            f"Speaker: {webinar.speaker}",
+            f"Date & Time: {session_str}",
+            f"Duration: {webinar.duration_minutes} minutes",
+        ]
+        if webinar.meeting_url:
+            lines.append(f"Join Link: {webinar.meeting_url}")
+        lines.extend(["", "Regards,", f"{company_name} HR & Compliance Team"])
+        return "\n".join(lines)
+
+    try:
+        result = await gmail_service.send_bulk_emails(
+            recipients=recipients,
+            subject=subject,
+            body_builder=_build_body,
+        )
+    except GmailConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except GmailAuthError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    except GmailServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    sent_count = int(result["sent_count"])
+    failed_count = int(result["failed_count"])
+    skipped_count = int(result["skipped_count"])
+    now = datetime.utcnow()
+
+    if sent_count > 0:
+        webinar.last_broadcast_email_sent_at = now
+        webinar.total_emails_dispatched = (webinar.total_emails_dispatched or 0) + sent_count
+
     audit = AuditLog(
         company_id=tenant_id,
         actor_user_id=current_user.id,
         user_email=current_user.email,
         action="WEBINAR_MAIL_ALL_SENT",
-        details=f"Dispatched live webinar invitations for '{webinar.title}' to {recipient_count} employees (n8n: {n8n_result['n8n_status']})."
+        details=(
+            f"Gmail API broadcast for '{webinar.title}': "
+            f"sent={sent_count}, failed={failed_count}, skipped={skipped_count}."
+        ),
     )
     db.add(audit)
     db.commit()
     db.refresh(webinar)
 
-    sample_emails = [r["email"] for r in recipients[:5]]
     return {
-        "status": "success",
+        "status": "success" if failed_count == 0 else ("partial" if sent_count > 0 else "failed"),
         "webinar_id": webinar.id,
         "webinar_title": webinar.title,
-        "recipients_count": recipient_count,
-        "recipient_emails": [r["email"] for r in recipients],
-        "sample_recipients": sample_emails,
-        "sent_at": webinar.last_broadcast_email_sent_at.isoformat(),
-        "total_dispatched_to_date": webinar.total_emails_dispatched,
-        "n8n": n8n_result,
-        "message": f"Successfully queued and sent invitation emails to all {recipient_count} employees from the roster."
+        "sent_count": sent_count,
+        "failed_count": failed_count,
+        "skipped_count": skipped_count,
+        "recipients_count": sent_count,
+        "total_candidates": int(result["total_candidates"]),
+        "errors": result["errors"],
+        "sent_at": webinar.last_broadcast_email_sent_at.isoformat() if webinar.last_broadcast_email_sent_at else None,
+        "total_dispatched_to_date": webinar.total_emails_dispatched or 0,
+        "message": (
+            f"Sent {sent_count} email(s) via Gmail API"
+            + (f" ({failed_count} failed)" if failed_count > 0 else "")
+            + (f" ({skipped_count} skipped invalid/duplicate)" if skipped_count > 0 else "")
+            + "."
+        ),
     }
 
+
 @router.post("/dashboard/webinars/{webinar_id}/trigger-reminders")
-def trigger_webinar_reminders(
+async def trigger_webinar_reminders(
     webinar_id: str,
     payload: dict,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("company.training.assign"))
 ):
     """
-    Triggers or schedules automated reminder emails (7 Days / 2 Days Before)
-    and dispatches to n8n Mail-to-List webhook if configured.
+    Sends 7-Day or 2-Day webinar reminder emails individually via the official Gmail API
+    when explicitly triggered by an authorized user.
     """
     tenant_id = get_tenant_company_id(None, current_user, db)
     webinar = db.query(Webinar).filter(Webinar.id == webinar_id, Webinar.company_id == tenant_id).first()
     if not webinar:
         raise HTTPException(status_code=404, detail="Webinar session not found")
 
-    comp = db.query(Company).filter(Company.id == tenant_id).first()
-    reminder_type = payload.get("reminder_type", "7_DAYS") # 7_DAYS or 2_DAYS
-    auto_schedule = payload.get("auto_schedule", True)
+    reminder_type = str(payload.get("reminder_type") or "").strip().upper()
+    if reminder_type not in ("7_DAYS", "2_DAYS"):
+        raise HTTPException(status_code=400, detail="Invalid reminder_type. Must be '7_DAYS' or '2_DAYS'.")
 
+    comp = db.query(Company).filter(Company.id == tenant_id).first()
+    company_name = comp.name if comp else "Your Organisation"
     employees = (
         db.query(Employee)
         .filter(
@@ -516,60 +536,87 @@ def trigger_webinar_reminders(
         .all()
     )
     recipients = [
-        {"email": e.email.strip(), "name": f"{e.first_name} {e.last_name}".strip()}
+        {"email": (e.email or "").strip(), "name": f"{e.first_name} {e.last_name}".strip()}
         for e in employees
-        if e.email and e.email.strip()
     ]
-    recipient_count = len(recipients)
 
-    n8n_result = _dispatch_n8n_mail_webhook(
-        None,
-        {
-            "recipients": recipients,
-            "event": "WEBINAR_REMINDER_MAIL_TO_LIST",
-            "reminder_type": reminder_type,
-            "company_id": tenant_id,
-            "company_name": comp.name if comp else tenant_id,
-            "webinar_title": webinar.title,
-            "triggered_by": current_user.email,
-            "triggered_at": datetime.utcnow().isoformat() + "Z",
-        },
-    )
+    label = "7-Day" if reminder_type == "7_DAYS" else "2-Day"
+    session_str = webinar.session_time.strftime("%d %b %Y, %I:%M %p UTC") if webinar.session_time else "Scheduled"
+    subject = f"{label} Reminder: {webinar.title}"
 
+    def _build_reminder_body(rec: dict) -> str:
+        greeting = f"Hello {rec['name']}," if rec.get("name") else "Hello,"
+        lines = [
+            greeting,
+            "",
+            f"This is a {label.lower()} reminder to attend the mandatory PoSH Sensitization Webinar for {company_name}:",
+            "",
+            f"Session: {webinar.title}",
+            f"Speaker: {webinar.speaker}",
+            f"Date & Time: {session_str}",
+        ]
+        if webinar.meeting_url:
+            lines.append(f"Join Link: {webinar.meeting_url}")
+        lines.extend(["", "Regards,", f"{company_name} HR & Compliance Team"])
+        return "\n".join(lines)
+
+    try:
+        result = await gmail_service.send_bulk_emails(
+            recipients=recipients,
+            subject=subject,
+            body_builder=_build_reminder_body,
+        )
+    except GmailConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except GmailAuthError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    except GmailServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    sent_count = int(result["sent_count"])
+    failed_count = int(result["failed_count"])
+    skipped_count = int(result["skipped_count"])
     now = datetime.utcnow()
-    if reminder_type == "7_DAYS":
-        webinar.reminder_7d_sent_at = now
-        webinar.auto_reminder_7d_enabled = auto_schedule
-    else:
-        webinar.reminder_2d_sent_at = now
-        webinar.auto_reminder_2d_enabled = auto_schedule
 
-    webinar.total_emails_dispatched = (webinar.total_emails_dispatched or 0) + recipient_count
+    if sent_count > 0:
+        if reminder_type == "7_DAYS":
+            webinar.reminder_7d_sent_at = now
+        else:
+            webinar.reminder_2d_sent_at = now
+        webinar.total_emails_dispatched = (webinar.total_emails_dispatched or 0) + sent_count
 
     audit = AuditLog(
         company_id=tenant_id,
         actor_user_id=current_user.id,
         user_email=current_user.email,
         action="WEBINAR_REMINDER_DISPATCHED",
-        details=f"Dispatched {reminder_type.replace('_', ' ')} reminder for '{webinar.title}' to {recipient_count} employees (n8n: {n8n_result['n8n_status']})."
+        details=(
+            f"Gmail API {label} reminder for '{webinar.title}': "
+            f"sent={sent_count}, failed={failed_count}, skipped={skipped_count}."
+        ),
     )
     db.add(audit)
     db.commit()
     db.refresh(webinar)
 
     return {
-        "status": "success",
+        "status": "success" if failed_count == 0 else ("partial" if sent_count > 0 else "failed"),
         "webinar_id": webinar.id,
         "reminder_type": reminder_type,
-        "auto_reminder_7d_enabled": webinar.auto_reminder_7d_enabled,
-        "auto_reminder_2d_enabled": webinar.auto_reminder_2d_enabled,
+        "sent_count": sent_count,
+        "failed_count": failed_count,
+        "skipped_count": skipped_count,
+        "recipients_count": sent_count,
+        "total_candidates": int(result["total_candidates"]),
+        "errors": result["errors"],
         "reminder_7d_sent_at": webinar.reminder_7d_sent_at.isoformat() if webinar.reminder_7d_sent_at else None,
         "reminder_2d_sent_at": webinar.reminder_2d_sent_at.isoformat() if webinar.reminder_2d_sent_at else None,
-        "recipients_count": recipient_count,
-        "recipient_emails": [r["email"] for r in recipients],
-        "n8n": n8n_result,
-        "dispatched_at": now.isoformat(),
-        "message": f"Successfully triggered {reminder_type.replace('_', ' ')} automated reminder to all {recipient_count} employees."
+        "dispatched_at": now.isoformat() if sent_count > 0 else None,
+        "message": (
+            f"Sent {sent_count} {label} reminder email(s) via Gmail API"
+            + (f" ({failed_count} failed)" if failed_count > 0 else "")
+            + "."
+        ),
     }
 
 @router.get("/documents", response_model=List[ComplianceDocOut])
