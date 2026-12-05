@@ -300,7 +300,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => {
                 setCreditNoticeFeedback(null);
