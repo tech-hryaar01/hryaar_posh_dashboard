@@ -31,7 +31,20 @@ class CSVImportService:
                     df = pd.read_csv(io.BytesIO(file_bytes), encoding="latin1")
             
             # Normalize column names (strip whitespace, lowercase, and underscores)
-            df.columns = [str(c).strip().lower().replace(" ", "_").replace("-", "_") for c in df.columns]
+            def _norm_col(c):
+                return str(c).strip().lower().replace(" ", "_").replace("-", "_")
+
+            df.columns = [_norm_col(c) for c in df.columns]
+
+            # Auto-detect real header row if Row 1 is a merged title banner (e.g. "Crestline Employee Progress & Scores", "unnamed:_1")
+            known_header_tokens = {"email", "corporate_email", "email_id", "mail", "employee_code", "emp_code", "employee_id", "name", "full_name", "employee_name", "first_name"}
+            if not (set(df.columns) & known_header_tokens):
+                for r_idx in range(min(10, len(df))):
+                    row_vals = [_norm_col(v) for v in df.iloc[r_idx].tolist()]
+                    if set(row_vals) & known_header_tokens:
+                        df.columns = row_vals
+                        df = df.iloc[r_idx + 1:].reset_index(drop=True)
+                        break
             
             total_rows = len(df)
             successful_rows = 0
