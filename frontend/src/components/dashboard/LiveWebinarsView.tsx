@@ -58,21 +58,24 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
   const [broadcastError, setBroadcastError] = useState<string | null>(null);
-  const [mailtoBatches, setMailtoBatches] = useState<{ label: string; href: string; count: number }[]>([]);
+  const [mailtoBatches, setMailtoBatches] = useState<{ label: string; href: string; gmailHref: string; count: number }[]>([]);
   const [lastEmailsList, setLastEmailsList] = useState<string[]>([]);
+  const [copiedEmails, setCopiedEmails] = useState(false);
 
   const formatSessionTime = (isoString: string) => formatDateTimeShort(isoString);
 
   const buildMailtoBatches = (emails: string[], subject: string, body: string) => {
     const BATCH_SIZE = 50;
-    const batches: { label: string; href: string; count: number }[] = [];
+    const batches: { label: string; href: string; gmailHref: string; count: number }[] = [];
     for (let i = 0; i < emails.length; i += BATCH_SIZE) {
       const slice = emails.slice(i, i + BATCH_SIZE);
       const bcc = encodeURIComponent(slice.join(','));
       const href = `mailto:?bcc=${bcc}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${bcc}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       batches.push({
-        label: emails.length > BATCH_SIZE ? `Open Mail Batch ${batches.length + 1} (${i + 1}–${i + slice.length})` : `Open Mail App (${slice.length} BCC)`,
+        label: emails.length > BATCH_SIZE ? `Batch ${batches.length + 1} (${i + 1}–${i + slice.length})` : `Open in Gmail (${slice.length} BCC)`,
         href,
+        gmailHref,
         count: slice.length,
       });
     }
@@ -94,7 +97,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       setLastEmailsList(emails);
 
       if (batches.length > 0 && typeof window !== 'undefined') {
-        window.location.href = batches[0].href;
+        window.open(batches[0].gmailHref, '_blank', 'noopener,noreferrer');
       }
 
       setBroadcastSuccessMessage(
@@ -127,7 +130,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       setMailtoBatches(batches);
       setLastEmailsList(emails);
       if (batches.length > 0 && typeof window !== 'undefined') {
-        window.location.href = batches[0].href;
+        window.open(batches[0].gmailHref, '_blank', 'noopener,noreferrer');
       }
 
       setReminderToast(
@@ -440,25 +443,43 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                   <span>{broadcastSuccessMessage}</span>
                 </div>
                 {mailtoBatches.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {mailtoBatches.map((b, i) => (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-wrap gap-2">
                       <a
-                        key={i}
-                        href={b.href}
-                        className="px-2.5 py-1 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 rounded-lg text-[11px] font-semibold"
+                        href={mailtoBatches[0].gmailHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-[11px] font-bold"
                       >
-                        {b.label}
+                        Open Batch 1 in Gmail Web
                       </a>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(lastEmailsList.join(', '));
-                      }}
-                      className="px-2.5 py-1 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-[11px] font-semibold cursor-pointer"
-                    >
-                      Copy All Emails ({lastEmailsList.length})
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(lastEmailsList.join(', '));
+                          setCopiedEmails(true);
+                          setTimeout(() => setCopiedEmails(false), 2500);
+                        }}
+                        className="px-3 py-1.5 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-[11px] font-bold cursor-pointer"
+                      >
+                        {copiedEmails ? 'Copied All Emails!' : `Copy All Emails (${lastEmailsList.length})`}
+                      </button>
+                    </div>
+                    {mailtoBatches.length > 1 && (
+                      <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pt-1 border-t border-emerald-200/70">
+                        {mailtoBatches.map((b, i) => (
+                          <a
+                            key={i}
+                            href={b.gmailHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 rounded-lg text-[11px] font-semibold"
+                          >
+                            Gmail {b.label}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
