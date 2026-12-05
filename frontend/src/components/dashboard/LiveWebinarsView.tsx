@@ -149,7 +149,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200/60">
-              Interactive Sessions &amp; n8n Automation
+              Interactive Sessions &amp; Direct Mail
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -256,7 +256,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                       className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
                     >
                       <Mail className="w-3.5 h-3.5" />
-                      <span>Mail to List (n8n)</span>
+                      <span>Mail All Employees</span>
                     </button>
                   </div>
 
@@ -423,8 +423,8 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              This will send webinar invitations to all active employees in{' '}
-              <strong>{companyName}</strong> via the backend n8n mail workflow.
+              This will open your email app with all active employees from the uploaded CSV in{' '}
+              <strong>BCC</strong> for <strong>{companyName}</strong>.
             </p>
 
             {broadcastError && (

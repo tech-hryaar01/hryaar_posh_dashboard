@@ -32,7 +32,7 @@ const translations: Record<Language, Record<string, string>> = {
     'webinars.title': 'Live Sensitization Webinars & Automated Reminders',
     'webinars.live_box': 'Live Webinars',
     'webinars.reminders_box': 'Automated Reminders',
-    'webinars.mail_to_list': 'Mail to List (n8n)',
+    'webinars.mail_to_list': 'Mail All Employees',
     'webinars.send_now': 'Send Now',
   },
   mr: {
@@ -62,7 +62,7 @@ const translations: Record<Language, Record<string, string>> = {
     'webinars.title': 'थेट जनजागृती वेबिनार आणि स्वयंचलित स्मरणपत्रे',
     'webinars.live_box': 'थेट वेबिनार',
     'webinars.reminders_box': 'स्वयंचलित स्मरणपत्रे',
-    'webinars.mail_to_list': 'यादीला मेल करा (n8n)',
+    'webinars.mail_to_list': 'सर्व कर्मचाऱ्यांना मेल करा',
     'webinars.send_now': 'आता पाठवा',
   },
 };
