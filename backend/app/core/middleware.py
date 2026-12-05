@@ -37,10 +37,13 @@ class AuthRateLimiter:
         self.prefix = prefix
 
     def is_allowed(self, client_ip: str) -> bool:
-        bucket = int(time.time() // self.window_seconds)
-        key = f"{self.prefix}{client_ip}:{bucket}"
-        count = distributed_cache.incr_window(key, self.window_seconds)
-        return count <= self.max_requests
+        try:
+            bucket = int(time.time() // self.window_seconds)
+            key = f"{self.prefix}{client_ip}:{bucket}"
+            count = distributed_cache.incr_window(key, self.window_seconds)
+            return count <= self.max_requests
+        except Exception:
+            return True
 
 
 auth_rate_limiter = AuthRateLimiter(max_requests=30, window_seconds=60, prefix="rl:auth:")
