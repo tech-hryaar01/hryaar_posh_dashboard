@@ -1094,8 +1094,8 @@ def update_service_request_status(
                 details=f"Super Admin approved +{credits_granted} user credits for {locked_comp.name} (quota: {prev_quota} -> {locked_comp.assigned_seat_quota})."
             ))
 
-    # 2. EMPLOYEE_ADD_REQUEST: Atomic credit check + enroll genuinely new employees (1 new employee = 1 credit)
-    elif is_new_approval and req.request_type == "EMPLOYEE_ADD_REQUEST":
+    # 2. EMPLOYEE_ADDITION / EMPLOYEE_ADD_REQUEST: Atomic credit check + enroll genuinely new employees (1 new employee = 1 credit)
+    elif is_new_approval and req.request_type in ("EMPLOYEE_ADDITION", "EMPLOYEE_ADD_REQUEST"):
         payload_data = json.loads(req.payload_json) if req.payload_json else {}
         emp_list = payload_data.get("employees", [])
         existing_emails = {
