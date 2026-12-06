@@ -1040,7 +1040,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                         </span>
                         {typeof req.remaining_credits === 'number' && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            Remaining Credits: {req.remaining_credits.toLocaleString()} / {(req.assigned_seat_quota || 1500).toLocaleString()}
+                            Remaining Credits: {req.remaining_credits.toLocaleString()} / {(req.assigned_seat_quota ?? 0).toLocaleString()}
                           </span>
                         )}
                       </div>

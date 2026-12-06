@@ -258,7 +258,7 @@ def list_partner_client_service_requests(
     for r in reqs:
         comp = client_map.get(r.company_id)
         submitter = db.query(User).filter(User.id == r.submitted_by_user_id).first() if r.submitted_by_user_id else None
-        quota = (comp.assigned_seat_quota or 1500) if comp else 1500
+        quota = (comp.assigned_seat_quota if comp.assigned_seat_quota is not None else 0) if comp else 0
         used = emp_counts.get(r.company_id, 0)
         remaining = max(0, quota - used)
         results.append({

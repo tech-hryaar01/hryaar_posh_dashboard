@@ -865,7 +865,7 @@ def get_company_credit_status(
     if not comp:
         raise HTTPException(status_code=404, detail="Company not found")
 
-    total_quota = comp.assigned_seat_quota or 1500
+    total_quota = comp.assigned_seat_quota if comp.assigned_seat_quota is not None else 0
     used_credits = db.query(Employee).filter(Employee.company_id == tenant_id).count()
     remaining = max(0, total_quota - used_credits)
     is_exhausted = remaining <= 0
@@ -936,7 +936,7 @@ def request_more_user_credits(
         raise HTTPException(status_code=404, detail="Company not found")
 
     used = db.query(Employee).filter(Employee.company_id == tenant_id).count()
-    quota = comp.assigned_seat_quota or 1500
+    quota = comp.assigned_seat_quota if comp.assigned_seat_quota is not None else 0
 
     service_req = ClientServiceRequest(
         company_id=tenant_id,
@@ -1080,7 +1080,7 @@ async def client_upload_csv_roster(
         raise HTTPException(status_code=400, detail="CSV file contains no valid employee rows.")
 
     used_credits = db.query(Employee).filter(Employee.company_id == tenant_id).count()
-    quota = comp.assigned_seat_quota or 1500
+    quota = comp.assigned_seat_quota if comp.assigned_seat_quota is not None else 0
     remaining = max(0, quota - used_credits)
     exceeds_quota = row_count > remaining
 
@@ -1197,7 +1197,7 @@ def client_request_employee_addition(
         raise HTTPException(status_code=400, detail="Provide at least one employee to add.")
 
     used_credits = db.query(Employee).filter(Employee.company_id == tenant_id).count()
-    quota = comp.assigned_seat_quota or 1500
+    quota = comp.assigned_seat_quota if comp.assigned_seat_quota is not None else 0
     remaining = max(0, quota - used_credits)
 
     service_req = ClientServiceRequest(

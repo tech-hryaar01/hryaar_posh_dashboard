@@ -1376,7 +1376,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
                   <div className="text-xs font-medium text-slate-500">Total Allocated User Credits</div>
                   <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.assigned_seat_quota || 1500), 0).toLocaleString()}
+                    {clientOrgs.reduce((acc: number, c: any) => acc + (c.assigned_seat_quota ?? 0), 0).toLocaleString()}
                   </div>
                 </div>
                 <div className="p-5 rounded-xl bg-white border border-slate-200">
@@ -1477,7 +1477,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {clientOrgs.map((c: any) => {
-                        const quota = c.assigned_seat_quota || 1500;
+                        const quota = c.assigned_seat_quota ?? 0;
                         const used = c.total_employees ?? c.employees_count ?? 0;
                         const remaining = Math.max(0, quota - used);
                         return (
