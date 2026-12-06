@@ -1161,7 +1161,7 @@ def update_service_request_status(
             ))
 
     # 3. CSV_ROSTER_UPLOAD: Atomic credit check + ingest CSV from private_uploads or UPLOAD_DIR
-    elif is_new_approval and payload.auto_ingest and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
+    elif is_new_approval and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
         quota = (locked_comp.assigned_seat_quota or 0) if locked_comp else 0
         used_now = db.query(Employee).filter(Employee.company_id == req.company_id).count()
         remaining_now = max(0, quota - used_now)

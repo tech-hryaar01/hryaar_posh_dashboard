@@ -282,9 +282,6 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-              Auto-Armed
-            </span>
           </div>
 
           {/* n8n Mail-to-List Status (Reminders — Configured Securely on Backend) */}
@@ -325,13 +322,17 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                         <div className="space-y-0.5 min-w-0">
                           <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
                             <span>7 Days Prior Reminder</span>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasSent7d ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-amber-50 text-amber-700 border-amber-200/60'}`}>
-                              {hasSent7d ? 'Dispatched' : 'Armed'}
-                            </span>
+                            {hasSent7d && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200/60">
+                                Dispatched
+                              </span>
+                            )}
                           </div>
-                          <div className="text-[11px] text-slate-500">
-                            {hasSent7d ? `Sent on ${formatDate(webinar.reminder_7d_sent_at)}` : 'Triggers 7 days before session'}
-                          </div>
+                          {hasSent7d && (
+                            <div className="text-[11px] text-slate-500">
+                              Sent on {formatDate(webinar.reminder_7d_sent_at)}
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -353,13 +354,17 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                         <div className="space-y-0.5 min-w-0">
                           <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
                             <span>2 Days Prior Reminder</span>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasSent2d ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-amber-50 text-amber-700 border-amber-200/60'}`}>
-                              {hasSent2d ? 'Dispatched' : 'Armed'}
-                            </span>
+                            {hasSent2d && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200/60">
+                                Dispatched
+                              </span>
+                            )}
                           </div>
-                          <div className="text-[11px] text-slate-500">
-                            {hasSent2d ? `Sent on ${formatDate(webinar.reminder_2d_sent_at)}` : 'Triggers 2 days before session'}
-                          </div>
+                          {hasSent2d && (
+                            <div className="text-[11px] text-slate-500">
+                              Sent on {formatDate(webinar.reminder_2d_sent_at)}
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"

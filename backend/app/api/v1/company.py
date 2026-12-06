@@ -927,7 +927,7 @@ def request_more_user_credits(
     if payload.requested_credits < 1 or payload.requested_credits > 100000:
         raise HTTPException(status_code=400, detail="Requested user credits must be between 1 and 100,000.")
     msg = (payload.message or "").strip()
-    if len(msg) < 5:
+    if not msg:
         raise HTTPException(status_code=400, detail="Please include a short notice/message for the Super Admin.")
 
     tenant_id = get_tenant_company_id(payload.company_id, current_user, db)

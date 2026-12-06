@@ -947,10 +947,6 @@ export default function Home() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200/60 px-2.5 py-0.5 rounded-full shrink-0">
-                        Mandatory Cycle Active
-                      </span>
-                      <span className="text-slate-400 text-xs">&bull;</span>
                       <span className="text-xs font-semibold text-slate-800 truncate">
                         {activeCompany?.name}
                       </span>
@@ -967,10 +963,6 @@ export default function Home() {
                         ? `${t('dashboard.welcome_prefix')} ${activeCompany?.name || ''} ${t('dashboard.welcome_suffix')}`
                         : (activeCompany?.welcome_message || 'Statutory Sensitization & Assessment Dashboard')}
                     </h2>
-
-                    <p className="text-xs text-slate-500 mt-1.5 max-w-2xl font-medium leading-relaxed">
-                      {t('dashboard.welcome_desc')}
-                    </p>
                   </div>
                 </div>
               </div>

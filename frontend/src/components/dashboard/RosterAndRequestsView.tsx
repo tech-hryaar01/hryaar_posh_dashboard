@@ -924,7 +924,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={submittingCreditNotice || creditNoticeMessage.trim().length < 5}
+                disabled={submittingCreditNotice || creditNoticeMessage.trim().length < 1}
                 onClick={async () => {
                   setSubmittingCreditNotice(true);
                   setCreditNoticeFeedback(null);

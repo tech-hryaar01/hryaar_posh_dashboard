@@ -260,7 +260,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
       await apiClient.patch(`/super-admin/service-requests/${selectedRequestForReview.id}`, {
         status,
         admin_notes: reviewNotes,
-        auto_ingest: autoIngestCsv && selectedRequestForReview.request_type === 'CSV_UPLOAD',
+        auto_ingest: autoIngestCsv && selectedRequestForReview.request_type === 'CSV_ROSTER_UPLOAD',
       });
       setSelectedRequestForReview(null);
       setReviewNotes('');
