@@ -1170,6 +1170,42 @@ export default function Home() {
         </footer>
       </div>
 
+      {/* Client Walkthrough Loom Video Modal (Lazy-loaded only when opened) */}
+      {showTutorialModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowTutorialModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                {lang === 'mr' ? 'डॅशबोर्ड मार्गदर्शन व्हिडिओ' : 'Client Dashboard Tutorial'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTutorialModal(false)}
+                className="px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+            <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+              <iframe
+                src="https://www.loom.com/embed/885d5c4a51794b03834f7e8bb737278b"
+                frameBorder="0"
+                allowFullScreen
+                loading="lazy"
+                title="HRYAAR Client Tutorial Video"
+                className="absolute inset-0 w-full h-full"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mandatory Statutory Quiz & Certificate Modal */}
       <QuizAssessmentModal
         isOpen={isQuizModalOpen}
