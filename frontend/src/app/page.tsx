@@ -801,6 +801,32 @@ export default function Home() {
                         Client
                       </span>
                     </button>
+
+                    {/* 10-Learner Compact Demo Workspace */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail('demo10@hryaar.com');
+                        setLoginPassword('Demo@1234');
+                        handleLogin(undefined, 'demo10@hryaar.com', 'Demo@1234');
+                      }}
+                      className="w-full p-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-left transition-colors flex items-center justify-between cursor-pointer group gap-2.5"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <CompanyLogo name="HRYAAR Demo Studio" slug="hryaar-demo-10" size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-xs text-white truncate">
+                            HRYAAR Demo Studio
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                            10 Learners &bull; 20 Credits (Live Demo)
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 shrink-0 whitespace-nowrap">
+                        10-User Demo
+                      </span>
+                    </button>
                   </div>
                 </motion.div>
               )}
