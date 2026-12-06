@@ -41,7 +41,7 @@ class Subscription(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
-    plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
+    plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), index=True, nullable=True)
     status = Column(String(50), default="ACTIVE") # ACTIVE, TRIAL, EXPIRED, SUSPENDED
     start_date = Column(DateTime, default=datetime.utcnow)
     expiry_date = Column(DateTime, nullable=True)
@@ -68,7 +68,7 @@ class Company(Base):
 
     # Tiered Partner / Reseller Architecture
     company_type = Column(String(50), default="CLIENT") # PARTNER (Middleman/Assigner) or CLIENT (End-User Org)
-    partner_id = Column(String, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True)
+    partner_id = Column(String, ForeignKey("companies.id", ondelete="SET NULL"), index=True, nullable=True)
     partner_name = Column(String(255), nullable=True) # Cached partner name
     partner_logo_url = Column(String(500), nullable=True)
     co_branding_mode = Column(String(50), default="CO_BRANDED") # CO_BRANDED, WHITE_LABEL, CLIENT_ONLY
@@ -82,7 +82,7 @@ class Company(Base):
     welcome_message = Column(String(500), default="Welcome to the Corporate PoSH Compliance & Sensitization Portal")
 
     # Subscription linkage
-    subscription_plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
+    subscription_plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), index=True, nullable=True)
     subscription_status = Column(String(50), default="ACTIVE")
 
     # PoSH Specifics
@@ -205,7 +205,7 @@ class User(Base):
     full_name = Column(String(255), nullable=False)
     hashed_password = Column(String(255), nullable=False)
     role = Column(String(50), default="COMPANY_ADMIN") # SUPER_ADMIN, PLATFORM_ADMIN, COMPANY_ADMIN, HR_ADMIN, HR_MANAGER, IC_MEMBER, EMPLOYEE, AUDITOR
-    company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), nullable=True) # None for Super Admin
+    company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=True) # None for Super Admin
     designation = Column(String(150), default="Administrator")
     phone = Column(String(50), nullable=True)
     is_active = Column(Boolean, default=True)
@@ -248,7 +248,7 @@ class InternalCommitteeMember(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
-    user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
     name = Column(String(255), nullable=False)
     email = Column(String(255), nullable=False)
     role_in_committee = Column(String(100), default="INTERNAL_MEMBER") # PRESIDING_OFFICER, INTERNAL_MEMBER, EXTERNAL_MEMBER, SECRETARY
@@ -412,7 +412,7 @@ class PaymentTransaction(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
-    plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
+    plan_id = Column(String, ForeignKey("subscription_plans.id", ondelete="SET NULL"), index=True, nullable=True)
     provider = Column(String(30), default="SANDBOX") # RAZORPAY, STRIPE, SANDBOX
     order_id = Column(String(120), unique=True, index=True, nullable=False)
     payment_id = Column(String(120), index=True, nullable=True)
@@ -483,7 +483,7 @@ class ClientServiceRequest(Base):
 
     id = Column(String(64), primary_key=True, default=generate_uuid)
     company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
-    submitted_by_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_by_user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
     request_type = Column(String(50), nullable=False, index=True) # CSV_ROSTER_UPLOAD, EMPLOYEE_ADDITION, CORPORATE_CONCERN, QUOTA_INCREASE
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)

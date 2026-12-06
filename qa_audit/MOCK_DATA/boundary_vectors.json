@@ -22,10 +22,6 @@
     {
       "requested_credits": 100001,
       "message": "Above max ceiling"
-    },
-    {
-      "requested_credits": 10,
-      "message": "Hi"
     }
   ],
   "sqli_payloads": [

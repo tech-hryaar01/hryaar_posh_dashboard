@@ -143,3 +143,16 @@ def test_service_requests_csv_upload_and_super_admin_view():
     assert patch_res.status_code == 200
     assert patch_res.json()["new_status"] == "APPROVED"
 
+    # Cleanup test-created employees & service request so Acme stays at 1250 for downstream tests
+    from app.db.session import SessionLocal
+    from app.models.models import Employee, ClientServiceRequest
+    db = SessionLocal()
+    try:
+        db.query(Employee).filter(
+            Employee.email.in_(["rajesh.kumar@acme.com", "priya.sharma@acme.com"])
+        ).delete(synchronize_session=False)
+        db.query(ClientServiceRequest).filter(ClientServiceRequest.id == req_id).delete(synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
+
