@@ -224,3 +224,63 @@ def test_9_10_concurrent_approvals_cannot_overspend_credits():
         assert cred["credits_remaining"] == 0
     finally:
         _cleanup_company(cid)
+
+
+def test_12_client_csv_upload_then_superadmin_approve_adds_employees_and_subtracts_credits():
+    """
+    End-to-End: Client uploads CSV with 3 new employees -> credits remain untouched while PENDING ->
+    Super Admin approves -> all 3 employees are inserted into DB at 0% progress (ACTIVE),
+    credits_used increases by +3 and credits_remaining decreases by -3 on BOTH Client and Super Admin!
+    """
+    sa_headers = _login("superadmin@hryaar.com", "Admin@1234")
+    cid = _create_isolated_company(quota=10)
+    try:
+        csv_bytes = (
+            "name,email,department,designation\n"
+            f"New One,new1.{cid}@test.local,Engineering,Dev\n"
+            f"New Two,new2.{cid}@test.local,HR,Executive\n"
+            f"New Three,new3.{cid}@test.local,Sales,Lead\n"
+        ).encode("utf-8")
+
+        up = client.post(
+            "/api/v1/company/service-requests/upload-csv",
+            headers=sa_headers,
+            data={"company_id": cid, "notes": "3 new employees"},
+            files={"file": ("three_new.csv", csv_bytes, "text/csv")},
+        )
+        assert up.status_code == 200, up.text
+        req_id = up.json()["request_id"]
+
+        # Before approval: 0 used, 10 remaining
+        c_before = client.get(f"/api/v1/company/credits?company_id={cid}", headers=sa_headers).json()
+        assert c_before["credits_used"] == 0
+        assert c_before["credits_remaining"] == 10
+
+        # Super Admin approves CSV roster request (even without auto_ingest flag!)
+        app_res = client.patch(
+            f"/api/v1/super-admin/service-requests/{req_id}",
+            headers=sa_headers,
+            json={"status": "APPROVED"},
+        )
+        assert app_res.status_code == 200, app_res.text
+        assert app_res.json()["credits_deducted"] == 3
+        assert app_res.json()["credits_used"] == 3
+        assert app_res.json()["credits_remaining"] == 7
+
+        # Verify all 3 employees exist in DB at 0% progress & ACTIVE
+        db = SessionLocal()
+        emps = db.query(Employee).filter(Employee.company_id == cid).all()
+        db.close()
+        assert len(emps) == 3
+        assert all(e.status == "ACTIVE" and (e.training_progress_pct or 0.0) == 0.0 for e in emps)
+
+        # Verify Client & Super Admin dashboards report identical balances (3 used, 7 remaining)
+        c_after = client.get(f"/api/v1/company/credits?company_id={cid}", headers=sa_headers).json()
+        assert c_after["credits_used"] == 3
+        assert c_after["credits_remaining"] == 7
+        sa_comp = next(c for c in client.get("/api/v1/super-admin/companies", headers=sa_headers).json() if c["id"] == cid)
+        assert sa_comp["total_employees"] == 3
+        assert sa_comp["assigned_seat_quota"] == 10
+    finally:
+        _cleanup_company(cid)
+

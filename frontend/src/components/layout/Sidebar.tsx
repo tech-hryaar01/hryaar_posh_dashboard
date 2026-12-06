@@ -91,7 +91,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           items: [
             { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, badge: 'Live' },
             { id: 'employees', label: t('nav.employees'), icon: Users2 },
-            { id: 'roster-requests', label: t('nav.roster_requests'), icon: UploadCloud, badge: 'New' },
           ],
         },
         {

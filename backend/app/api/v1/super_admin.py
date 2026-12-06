@@ -1160,37 +1160,64 @@ def update_service_request_status(
                 ),
             ))
 
-    # 3. CSV_ROSTER_UPLOAD: Atomic credit check + ingest CSV from private_uploads or UPLOAD_DIR
-    elif is_new_approval and req.request_type == "CSV_ROSTER_UPLOAD" and req.file_url:
-        quota = (locked_comp.assigned_seat_quota or 0) if locked_comp else 0
+    # 3. CSV_ROSTER_UPLOAD: Atomic credit check + enroll all genuinely new employees from PostgreSQL payload_json
+    elif is_new_approval and req.request_type == "CSV_ROSTER_UPLOAD":
+        quota = (locked_comp.assigned_seat_quota if locked_comp and locked_comp.assigned_seat_quota is not None else 0)
         used_now = db.query(Employee).filter(Employee.company_id == req.company_id).count()
         remaining_now = max(0, quota - used_now)
-        if (req.row_count or 0) > remaining_now:
+
+        payload_data = json.loads(req.payload_json) if req.payload_json else {}
+        emp_list = payload_data.get("employees") or payload_data.get("preview") or []
+        existing_emails = {
+            (e.email or "").strip().lower()
+            for e in db.query(Employee.email).filter(Employee.company_id == req.company_id).all()
+            if e.email
+        }
+        new_emps = []
+        seen_in_batch = set()
+        for item in emp_list:
+            em = (item.get("email") or "").strip().lower()
+            if not em or em in existing_emails or em in seen_in_batch:
+                continue
+            seen_in_batch.add(em)
+            new_emps.append(item)
+
+        if len(new_emps) > remaining_now:
             db.rollback()
             raise HTTPException(
                 status_code=400,
-                detail=(
-                    f"Insufficient credits for {comp_name}: CSV contains {req.row_count} employee(s), "
-                    f"but only {remaining_now} credit(s) remaining. Request remains PENDING."
-                ),
+                detail=f"Insufficient credits for {comp_name}: requires {len(new_emps)} credit(s), but only {remaining_now} remaining.",
             )
-        fname = os.path.basename(req.file_url)
-        private_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "private_uploads", fname)
-        public_path = os.path.join(settings.UPLOAD_DIR, fname)
-        full_path = private_path if os.path.exists(private_path) else public_path
-        if os.path.exists(full_path):
-            with open(full_path, "rb") as f:
-                file_bytes = f.read()
-            res = CSVImportService.process_csv(
-                file_bytes=file_bytes,
-                filename=req.filename or "roster.csv",
+        for item in new_emps:
+            full_name = (item.get("name") or item.get("email") or "Employee").strip()
+            parts = full_name.split(" ", 1)
+            fn = parts[0]
+            ln = parts[1] if len(parts) > 1 else ""
+            db.add(Employee(
                 company_id=req.company_id,
-                db=db,
-                user_email=admin.email
-            )
-            used_after_csv = db.query(Employee).filter(Employee.company_id == req.company_id).count()
-            ingested_count = res.get("successful_rows", 0)
-            credits_deducted = max(0, used_after_csv - used_now)
+                employee_code=f"EMP-{uuid.uuid4().hex[:6].upper()}",
+                first_name=fn,
+                last_name=ln,
+                email=(item.get("email") or "").strip().lower(),
+                department=(item.get("department") or "General").strip(),
+                designation=(item.get("designation") or "Team Member").strip(),
+                status="ACTIVE",
+                training_status="NOT_STARTED",
+                training_progress_pct=0.0,
+            ))
+        ingested_count = len(new_emps)
+        credits_deducted = len(new_emps)
+
+        if credits_deducted > 0:
+            db.add(AuditLog(
+                company_id=req.company_id,
+                actor_user_id=admin.id,
+                user_email=admin.email,
+                action="CREDITS_DEDUCTED_ON_APPROVAL",
+                entity_type="ClientServiceRequest",
+                entity_id=req.id,
+                details=f"Approved CSV roster for {comp_name}: {ingested_count} employee(s) enrolled, {credits_deducted} credit(s) deducted.",
+            ))
 
     req.status = payload.status
     if payload.admin_notes:

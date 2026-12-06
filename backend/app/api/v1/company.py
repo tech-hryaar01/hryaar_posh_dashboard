@@ -926,9 +926,7 @@ def request_more_user_credits(
     """
     if payload.requested_credits < 1 or payload.requested_credits > 100000:
         raise HTTPException(status_code=400, detail="Requested user credits must be between 1 and 100,000.")
-    msg = (payload.message or "").strip()
-    if not msg:
-        raise HTTPException(status_code=400, detail="Please include a short notice/message for the Super Admin.")
+    msg = (payload.message or "").strip() or f"Requesting +{payload.requested_credits} additional user credits."
 
     tenant_id = get_tenant_company_id(payload.company_id, current_user, db)
     comp = db.query(Company).filter(Company.id == tenant_id).first()
@@ -1141,6 +1139,7 @@ async def client_upload_csv_roster(
         payload_json=json.dumps({
             "total_rows": row_count,
             "preview": rows[:5],
+            "employees": rows,
             "remaining_credits": remaining,
             "exceeds_quota": exceeds_quota
         })

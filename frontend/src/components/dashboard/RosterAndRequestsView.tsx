@@ -924,7 +924,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={submittingCreditNotice || creditNoticeMessage.trim().length < 1}
+                disabled={submittingCreditNotice}
                 onClick={async () => {
                   setSubmittingCreditNotice(true);
                   setCreditNoticeFeedback(null);
@@ -932,7 +932,7 @@ export const RosterAndRequestsView: React.FC<RosterAndRequestsViewProps> = ({
                     const res = await apiClient.post('/company/credits/request', {
                       company_id: companyId,
                       requested_credits: requestedCredits,
-                      message: creditNoticeMessage.trim(),
+                      message: creditNoticeMessage.trim() || `Requesting +${requestedCredits} additional user credits.`,
                     });
                     setCreditNoticeFeedback(res.data?.message || 'Notice sent to Super Admin!');
                     setCreditNoticeMessage('');

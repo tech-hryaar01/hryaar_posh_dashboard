@@ -73,19 +73,17 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       const failed = res.data?.failed_count ?? 0;
       const skipped = res.data?.skipped_count ?? 0;
       if (sent === 0 && failed > 0) {
-        const firstErr = Array.isArray(res.data?.errors) && res.data.errors[0] ? ` (${res.data.errors[0]})` : '';
-        setBroadcastError(`Failed to send ${failed} email(s) via Gmail API.${firstErr}`);
+        setBroadcastError(`Could not send emails to ${failed} employee(s). Please try again.`);
       } else {
         setBroadcastSuccessMessage(
-          `Sent ${sent} email(s) via Gmail API` +
+          `Sent to ${sent} employee(s)` +
             (failed > 0 ? ` • ${failed} failed` : '') +
-            (skipped > 0 ? ` • ${skipped} skipped` : '') +
             '.'
         );
       }
       onRefresh();
     } catch (err: any) {
-      setBroadcastError(err.response?.data?.detail || 'Gmail API delivery failed. Please check Gmail OAuth configuration.');
+      setBroadcastError('Unable to send emails right now. Please try again shortly.');
     } finally {
       setIsBroadcasting(false);
     }
@@ -105,11 +103,10 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       const failed = res.data?.failed_count ?? 0;
       const label = reminderType === '7_DAYS' ? '7-Day' : '2-Day';
       if (sent === 0 && failed > 0) {
-        const firstErr = Array.isArray(res.data?.errors) && res.data.errors[0] ? ` (${res.data.errors[0]})` : '';
-        setReminderError(`${label} reminder failed for ${failed} employee(s).${firstErr}`);
+        setReminderError(`${label} reminder could not be sent to ${failed} employee(s).`);
       } else {
         setReminderToast(
-          `${label} reminder: Sent ${sent} email(s) via Gmail API` +
+          `${label} reminder sent to ${sent} employee(s)` +
             (failed > 0 ? ` (${failed} failed)` : '') +
             '.'
         );
@@ -117,7 +114,7 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
       }
       onRefresh();
     } catch (err: any) {
-      setReminderError(err.response?.data?.detail || 'Failed to send reminder via Gmail API.');
+      setReminderError('Unable to send reminder right now. Please try again shortly.');
     } finally {
       setActionLoadingId(null);
     }
@@ -178,17 +175,6 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
             </div>
             <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
               {webinars?.length || 0} Scheduled
-            </span>
-          </div>
-
-          {/* n8n Mail-to-List Status (Configured Securely on Backend) */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
-              <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>Gmail API Direct Delivery (Individual Emails)</span>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              OAuth 2.0 Ready
             </span>
           </div>
 
@@ -282,17 +268,6 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
                 </p>
               </div>
             </div>
-          </div>
-
-          {/* n8n Mail-to-List Status (Reminders — Configured Securely on Backend) */}
-          <div className="p-3.5 rounded-xl bg-gradient-to-br from-orange-50/80 to-amber-50/50 border border-orange-200/70 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-orange-900">
-              <Workflow className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>Gmail API Direct Delivery (Individual Emails)</span>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
-              OAuth 2.0 Ready
-            </span>
           </div>
 
           {/* Reminder Controls per Webinar */}
@@ -416,9 +391,8 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
-              This will send individual webinar invitation emails via the official <strong>Gmail API</strong> to all active employees in{' '}
-              <strong>{companyName}</strong>.
+            <p className="text-sm font-medium text-slate-700 leading-relaxed">
+              Send Webinar Link to All Employees
             </p>
 
             {broadcastError && (
