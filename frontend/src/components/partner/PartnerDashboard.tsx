@@ -23,7 +23,8 @@ import {
   CreditCard,
   Eye,
   X,
-  UploadCloud
+  UploadCloud,
+  PlayCircle
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
@@ -45,6 +46,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
   const [clients, setClients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [clientSearch, setClientSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'clients' | 'branding' | 'hierarchy' | 'requests'>('clients');
   const [clientRequests, setClientRequests] = useState<any[]>([]);
@@ -168,8 +170,7 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
         signature: res.data.sandbox_signature,
       });
       setPaymentMessage(
-        `Payment verified! Invoice ${verifyRes.data.invoice_number} issued${
-          verifyRes.data.seats_purchased ? ` (+${verifyRes.data.seats_purchased} seats added to your pool)` : ''
+        `Payment verified! Invoice ${verifyRes.data.invoice_number} issued${verifyRes.data.seats_purchased ? ` (+${verifyRes.data.seats_purchased} seats added to your pool)` : ''
         }.`
       );
       await fetchPartnerData();
@@ -397,6 +398,16 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={() => setShowTutorialModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            title="Watch Partner Portal Walkthrough"
+          >
+            <PlayCircle className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">Watch Tutorial</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowSecurityModal(true)}
             className="p-2 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
             title="Account Security & Active Sessions"
@@ -443,11 +454,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
           <div className="flex items-center bg-slate-200/60 p-1 rounded-xl overflow-x-auto scrollbar-none max-w-full">
             <button
               onClick={() => setActiveTab('clients')}
-              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${
-                activeTab === 'clients'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${activeTab === 'clients'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Briefcase className="w-3.5 h-3.5" />
               <span>Client Portfolio ({clients.length})</span>
@@ -455,11 +465,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
 
             <button
               onClick={() => setActiveTab('hierarchy')}
-              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${
-                activeTab === 'hierarchy'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${activeTab === 'hierarchy'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>Licence Management</span>
@@ -467,11 +476,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
 
             <button
               onClick={() => setActiveTab('branding')}
-              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${
-                activeTab === 'branding'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3 md:px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 md:gap-2 shrink-0 whitespace-nowrap ${activeTab === 'branding'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Palette className="w-3.5 h-3.5" />
               <span>Branding</span>
@@ -479,11 +487,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
 
             <button
               onClick={() => setActiveTab('requests')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'requests'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'requests'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Shield className="w-3.5 h-3.5" />
               <span>Client Requests ({clientRequests.filter((r) => r.status === 'PENDING').length})</span>
@@ -530,16 +537,15 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
               <div
                 className="bg-amber-500 h-full rounded-full transition-all duration-500"
                 style={{
-                  width: `${
-                    portfolio?.partner_capacity
-                      ? Math.min(
-                          100,
-                          Math.round(
-                            ((portfolio.total_seats_allocated || 0) / portfolio.partner_capacity) * 100
-                          )
-                        )
-                      : 0
-                  }%`,
+                  width: `${portfolio?.partner_capacity
+                    ? Math.min(
+                      100,
+                      Math.round(
+                        ((portfolio.total_seats_allocated || 0) / portfolio.partner_capacity) * 100
+                      )
+                    )
+                    : 0
+                    }%`,
                 }}
               />
             </div>
@@ -844,11 +850,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {/* Mode 1 */}
                   <label
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                      coBrandingMode === 'CO_BRANDED'
-                        ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${coBrandingMode === 'CO_BRANDED'
+                      ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                      }`}
                   >
                     <input
                       type="radio"
@@ -866,11 +871,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
 
                   {/* Mode 2 */}
                   <label
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                      coBrandingMode === 'WHITE_LABEL'
-                        ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${coBrandingMode === 'WHITE_LABEL'
+                      ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                      }`}
                   >
                     <input
                       type="radio"
@@ -888,11 +892,10 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
 
                   {/* Mode 3 */}
                   <label
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                      coBrandingMode === 'CLIENT_ONLY'
-                        ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${coBrandingMode === 'CLIENT_ONLY'
+                      ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
+                      : 'border-slate-200 hover:bg-slate-50'
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1029,13 +1032,12 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
                           {req.request_type}
                         </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          req.status === 'PENDING'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : req.status === 'REJECTED'
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${req.status === 'PENDING'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : req.status === 'REJECTED'
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}>
+                          }`}>
                           {req.status}
                         </span>
                         {typeof req.remaining_credits === 'number' && (
@@ -1480,6 +1482,42 @@ export const PartnerDashboard: React.FC<PartnerDashboardProps> = ({
           </div>
         </div>
       )}
+      {/* Partner Walkthrough Loom Video Modal (Lazy-loaded only when opened) */}
+      {showTutorialModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowTutorialModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                Partner Portal Walkthrough
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTutorialModal(false)}
+                className="px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+            <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+              <iframe
+                src="https://www.loom.com/embed/c925fbb404e74fe488780ff0b9df6bef"
+                frameBorder="0"
+                allowFullScreen
+                loading="lazy"
+                title="HRYAAR Partner Portal Walkthrough Video"
+                className="absolute inset-0 w-full h-full"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <SecuritySessionsModal
         isOpen={showSecurityModal}
         onClose={() => setShowSecurityModal(false)}
