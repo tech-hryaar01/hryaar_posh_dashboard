@@ -1078,29 +1078,21 @@ def update_service_request_status(
     credits_granted = 0
     credits_deducted = 0
 
-    # 1. CREDIT_APPROVAL_REQUEST: Atomically subtract requested credits from client's available credits (idempotent)
+    # 1. CREDIT_APPROVAL_REQUEST: Atomically add requested credits to client's total seat quota (idempotent)
     if is_new_approval and req.request_type == "CREDIT_APPROVAL_REQUEST" and (req.row_count or 0) > 0:
         if locked_comp:
             prev_quota = locked_comp.assigned_seat_quota if locked_comp.assigned_seat_quota is not None else 0
-            used_now = db.query(Employee).filter(Employee.company_id == req.company_id).count()
-            remaining_now = max(0, prev_quota - used_now)
             req_credits = int(req.row_count)
-            if req_credits > remaining_now:
-                db.rollback()
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Insufficient credits for {locked_comp.name}: requested {req_credits} credit(s), but only {remaining_now} remaining.",
-                )
-            locked_comp.assigned_seat_quota = max(used_now, prev_quota - req_credits)
-            credits_deducted = req_credits
+            locked_comp.assigned_seat_quota = prev_quota + req_credits
+            credits_granted = req_credits
             db.add(AuditLog(
                 company_id=locked_comp.id,
                 actor_user_id=admin.id,
                 user_email=admin.email,
-                action="USER_CREDITS_DEDUCTED",
+                action="USER_CREDITS_APPROVED",
                 entity_type="Company",
                 entity_id=locked_comp.id,
-                details=f"Super Admin approved credit request of {req_credits} credit(s) for {locked_comp.name}; subtracted from client balance (quota: {prev_quota} -> {locked_comp.assigned_seat_quota})."
+                details=f"Super Admin approved +{credits_granted} user credits for {locked_comp.name} (total quota: {prev_quota} -> {locked_comp.assigned_seat_quota})."
             ))
 
     # 2. EMPLOYEE_ADDITION / EMPLOYEE_ADD_REQUEST: Atomic credit check + enroll genuinely new employees (1 new employee = 1 credit)
