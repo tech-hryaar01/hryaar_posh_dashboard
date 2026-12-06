@@ -5,7 +5,7 @@ import pytest
 
 from app.core.security import validate_password_strength, get_password_hash, verify_password
 from app.api.v1.billing import calculate_seat_pricing
-from app.api.v1.endpoints import _dispatch_n8n_mail_webhook
+from app.services.gmail_service import is_valid_email
 from app.schemas.schemas import serialize_utc_dt
 
 
@@ -58,12 +58,8 @@ def test_tc_u05_utc_iso8601_serialization_oracle():
     assert serialize_utc_dt(aware_ist) == "2026-12-03T15:30:00Z"
 
 
-def test_tc_u06_n8n_webhook_url_scheme_validation():
-    res_empty = _dispatch_n8n_mail_webhook("", {"event": "TEST"})
-    assert res_empty["n8n_dispatched"] is False
-    assert res_empty["n8n_status"] == "NOT_CONFIGURED"
-
-    for bad_url in ("file:///etc/passwd", "ftp://internal.local/hook", "javascript:alert(1)"):
-        res = _dispatch_n8n_mail_webhook(bad_url, {"event": "TEST"})
-        assert res["n8n_dispatched"] is False
-        assert res["n8n_status"] == "INVALID_URL_SCHEME"
+def test_tc_u06_gmail_email_validation_oracle():
+    assert is_valid_email("alice@company.com") is True
+    assert is_valid_email("") is False
+    assert is_valid_email("not-an-email") is False
+    assert is_valid_email("bad@domain") is False

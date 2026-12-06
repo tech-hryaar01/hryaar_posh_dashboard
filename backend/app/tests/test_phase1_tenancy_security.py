@@ -119,19 +119,11 @@ def test_partner_mutual_exclusivity_and_seat_allocation_engine():
         assert create_res.status_code == 200, create_res.text
         new_client_id = create_res.json()["client_id"]
 
-        # Valid seat increase within remaining pool
-        alloc_ok = client.post(f"/api/v1/partner/clients/{new_client_id}/allocate-seats", headers=pa_headers, json={
+        # Partners must be blocked (403) from allocating/modifying client credits
+        alloc_blocked = client.post(f"/api/v1/partner/clients/{new_client_id}/allocate-seats", headers=pa_headers, json={
             "seat_quota": 80
         })
-        assert alloc_ok.status_code == 200, alloc_ok.text
-        assert alloc_ok.json()["assigned_seat_quota"] == 80
-
-        # Reject excessive seat allocation exceeding pool capacity
-        over_alloc = client.post(f"/api/v1/partner/clients/{new_client_id}/allocate-seats", headers=pa_headers, json={
-            "seat_quota": remaining + 99999
-        })
-        assert over_alloc.status_code == 400
-        assert "exceeded" in over_alloc.json()["detail"].lower()
+        assert alloc_blocked.status_code == 403, alloc_blocked.text
 
 
 def test_employee_rbac_and_no_horizontal_privilege_leak():

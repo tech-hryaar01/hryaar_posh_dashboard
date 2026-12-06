@@ -247,12 +247,19 @@ def list_partner_client_service_requests(
         .limit(100)
         .all()
     )
+    # Single aggregated GROUP BY query to avoid N+1 employee count queries
+    emp_counts = dict(
+        db.query(Employee.company_id, func.count(Employee.id))
+        .filter(Employee.company_id.in_(list(client_map.keys())))
+        .group_by(Employee.company_id)
+        .all()
+    )
     results = []
     for r in reqs:
         comp = client_map.get(r.company_id)
         submitter = db.query(User).filter(User.id == r.submitted_by_user_id).first() if r.submitted_by_user_id else None
         quota = (comp.assigned_seat_quota or 1500) if comp else 1500
-        used = db.query(Employee).filter(Employee.company_id == r.company_id).count()
+        used = emp_counts.get(r.company_id, 0)
         remaining = max(0, quota - used)
         results.append({
             "id": r.id,

@@ -20,7 +20,6 @@ import { SuperAdminDashboard } from '@/components/superadmin/SuperAdminDashboard
 import { PartnerDashboard } from '@/components/partner/PartnerDashboard';
 import { EmployeeLearnerPortal } from '@/components/learner/EmployeeLearnerPortal';
 import { RosterAndRequestsView } from '@/components/dashboard/RosterAndRequestsView';
-import { RazorpayCheckoutModal } from '@/components/modals/RazorpayCheckoutModal';
 import { apiClient } from '@/lib/api';
 import { applyTheme } from '@/lib/brand';
 import { CompanyLogo } from '@/components/brand/CompanyLogo';
