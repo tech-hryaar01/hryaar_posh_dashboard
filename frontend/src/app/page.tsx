@@ -89,6 +89,7 @@ export default function Home() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [isQuizModalOpen, setIsQuizModalOpen] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
 
   const { subscribeToEvent } = useRealtime();
@@ -990,6 +991,17 @@ export default function Home() {
                         : (activeCompany?.welcome_message || 'Statutory Sensitization & Assessment Dashboard')}
                     </h2>
                   </div>
+                </div>
+
+                <div className="shrink-0 flex items-center self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowTutorialModal(true)}
+                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-2 shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{lang === 'mr' ? 'मार्गदर्शन व्हिडिओ पहा' : 'Watch Tutorial'}</span>
+                  </button>
                 </div>
               </div>
 
