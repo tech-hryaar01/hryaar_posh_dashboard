@@ -66,19 +66,19 @@ export default function Home() {
   const [showDemoDrawer, setShowDemoDrawer] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Dashboard Data State - Initialized with live baseline metrics
+  // Dashboard Data State - Zero-initialized until live tenant metrics load
   const [kpis, setKpis] = useState({
-    total_employees: 1250,
-    training_completed: 1058,
-    training_completed_pct: 84.6,
-    assessment_completed: 1058,
-    assessment_completed_pct: 84.6,
-    certificates_issued: 1058,
-    certificates_issued_pct: 84.6,
-    compliance_docs: 3,
-    total_complaints: 2,
-    resolved_complaints: 1,
-    ic_members_count: 4,
+    total_employees: 0,
+    training_completed: 0,
+    training_completed_pct: 0,
+    assessment_completed: 0,
+    assessment_completed_pct: 0,
+    certificates_issued: 0,
+    certificates_issued_pct: 0,
+    compliance_docs: 0,
+    total_complaints: 0,
+    resolved_complaints: 0,
+    ic_members_count: 0,
   });
 
   const [departments, setDepartments] = useState<any[]>([]);
