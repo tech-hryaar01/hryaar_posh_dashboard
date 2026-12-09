@@ -254,8 +254,8 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
           </div>
         </div>
 
-        {/* RIGHT BOX: AUTOMATED REMINDERS + n8n MAIL-TO-LIST */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] space-y-5">
+        {/* RIGHT BOX: TRAINING COMPLETION REMINDER */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-5">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
@@ -263,105 +263,31 @@ export const LiveWebinarsView: React.FC<LiveWebinarsViewProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">{t('webinars.reminders_box')}</h3>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  7-Day &amp; 2-Day prior reminder mailers to employee list
-                </p>
               </div>
             </div>
           </div>
 
-          {/* Reminder Controls per Webinar */}
-          <div className="space-y-4">
+          <div className="p-6 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col items-center justify-center text-center space-y-4 flex-1">
+            <p className="text-sm font-bold text-slate-900">
+              Send a Reminder to All employees to complete the training
+            </p>
             {webinars && webinars.length > 0 ? (
-              webinars.map((webinar, idx) => {
-                const hasSent7d = !!webinar.reminder_7d_sent_at;
-                const hasSent2d = !!webinar.reminder_2d_sent_at;
-
-                return (
-                  <div
-                    key={`rem-${webinar.id}`}
-                    className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-xs font-bold text-slate-800 truncate">
-                        Session {idx + 1}: {webinar.title}
-                      </h4>
-                      <span className="text-[11px] text-slate-500 shrink-0">
-                        {formatDate(webinar.session_time)}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {/* 7-Day Reminder */}
-                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between gap-3">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                            <span>7 Days Prior Reminder</span>
-                            {hasSent7d && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200/60">
-                                Dispatched
-                              </span>
-                            )}
-                          </div>
-                          {hasSent7d && (
-                            <div className="text-[11px] text-slate-500">
-                              Sent on {formatDate(webinar.reminder_7d_sent_at)}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={actionLoadingId === `${webinar.id}-7_DAYS`}
-                          onClick={() => handleTriggerReminder(webinar.id, '7_DAYS')}
-                          className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shrink-0"
-                        >
-                          {actionLoadingId === `${webinar.id}-7_DAYS` ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Send className="w-3.5 h-3.5" />
-                          )}
-                          <span>Send Now</span>
-                        </button>
-                      </div>
-
-                      {/* 2-Day Reminder */}
-                      <div className="p-3 bg-white rounded-xl border border-slate-200/90 flex items-center justify-between gap-3">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                            <span>2 Days Prior Reminder</span>
-                            {hasSent2d && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200/60">
-                                Dispatched
-                              </span>
-                            )}
-                          </div>
-                          {hasSent2d && (
-                            <div className="text-[11px] text-slate-500">
-                              Sent on {formatDate(webinar.reminder_2d_sent_at)}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={actionLoadingId === `${webinar.id}-2_DAYS`}
-                          onClick={() => handleTriggerReminder(webinar.id, '2_DAYS')}
-                          className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shrink-0"
-                        >
-                          {actionLoadingId === `${webinar.id}-2_DAYS` ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Send className="w-3.5 h-3.5" />
-                          )}
-                          <span>Send Now</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              <button
+                type="button"
+                disabled={actionLoadingId === `${webinars[0].id}-7_DAYS`}
+                onClick={() => handleTriggerReminder(webinars[0].id, '7_DAYS')}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50 shadow-xs"
+              >
+                {actionLoadingId === `${webinars[0].id}-7_DAYS` ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>Send a Reminder to All employees to complete the training</span>
+              </button>
             ) : (
-              <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
-                Reminder triggers will appear once webinars are scheduled.
+              <div className="text-xs text-slate-500">
+                Loading training reminder...
               </div>
             )}
           </div>
