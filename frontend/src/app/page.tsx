@@ -665,11 +665,65 @@ export default function Home() {
   // VIEW 5: CORPORATE HR / IC WORKSPACE
   // ==========================================
   const activeCompany = currentCompany;
-  const primaryBrandColor = activeCompany?.primary_color || '#2A62FF';
-  const sidebarBrandColor = activeCompany?.sidebar_color || '#061122';
+  const isAdfactorsBrand = (activeCompany?.slug || user?.company_slug || '').toLowerCase().includes('adfactors');
+  const primaryBrandColor = isAdfactorsBrand ? '#D58830' : (activeCompany?.primary_color || '#2A62FF');
+  const sidebarBrandColor = isAdfactorsBrand ? '#1C1208' : (activeCompany?.sidebar_color || '#061122');
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex">
+    <div
+      data-brand={isAdfactorsBrand ? 'adfactorspr' : undefined}
+      className={`min-h-screen ${isAdfactorsBrand ? 'bg-[#FDFBF8]' : 'bg-[#F8FAFC]'} text-slate-900 flex`}
+    >
+      {isAdfactorsBrand && (
+        <style>{`
+          [data-brand="adfactorspr"] .bg-blue-600,
+          [data-brand="adfactorspr"] .bg-indigo-600,
+          [data-brand="adfactorspr"] .bg-blue-500 {
+            background-color: #D58830 !important;
+          }
+          [data-brand="adfactorspr"] .hover\\:bg-blue-700:hover,
+          [data-brand="adfactorspr"] .hover\\:bg-indigo-700:hover,
+          [data-brand="adfactorspr"] .hover\\:bg-blue-600:hover {
+            background-color: #B87122 !important;
+          }
+          [data-brand="adfactorspr"] .bg-blue-50,
+          [data-brand="adfactorspr"] .bg-indigo-50 {
+            background-color: #FDF4E7 !important;
+          }
+          [data-brand="adfactorspr"] .hover\\:bg-blue-50:hover,
+          [data-brand="adfactorspr"] .hover\\:bg-indigo-100:hover {
+            background-color: #FAE8CE !important;
+          }
+          [data-brand="adfactorspr"] .text-blue-600,
+          [data-brand="adfactorspr"] .text-blue-700,
+          [data-brand="adfactorspr"] .text-indigo-600,
+          [data-brand="adfactorspr"] .text-indigo-700 {
+            color: #B87122 !important;
+          }
+          [data-brand="adfactorspr"] .text-blue-400,
+          [data-brand="adfactorspr"] .text-blue-500 {
+            color: #D58830 !important;
+          }
+          [data-brand="adfactorspr"] .border-blue-200,
+          [data-brand="adfactorspr"] .border-blue-300,
+          [data-brand="adfactorspr"] .border-indigo-200,
+          [data-brand="adfactorspr"] .border-blue-500 {
+            border-color: #E8C08B !important;
+          }
+          [data-brand="adfactorspr"] .bg-slate-950,
+          [data-brand="adfactorspr"] .bg-slate-900 {
+            background-color: #1C1208 !important;
+          }
+          [data-brand="adfactorspr"] .from-slate-900,
+          [data-brand="adfactorspr"] .from-blue-950 {
+            --tw-gradient-from: #2A1A0B !important;
+          }
+          [data-brand="adfactorspr"] .to-indigo-950,
+          [data-brand="adfactorspr"] .to-slate-900 {
+            --tw-gradient-to: #1C1208 !important;
+          }
+        `}</style>
+      )}
       {/* Sleek Modern Sidebar */}
       <Sidebar
         currentTab={currentTab}
