@@ -541,23 +541,22 @@ async def trigger_webinar_reminders(
     ]
 
     label = "7-Day" if reminder_type == "7_DAYS" else "2-Day"
-    session_str = webinar.session_time.strftime("%d %b %Y, %I:%M %p UTC") if webinar.session_time else "Scheduled"
-    subject = f"{label} Reminder: {webinar.title}"
+    subject = "Reminder: Complete Your Mandatory POSH Training Program"
 
     def _build_reminder_body(rec: dict) -> str:
-        greeting = f"Hello {rec['name']}," if rec.get("name") else "Hello,"
         lines = [
-            greeting,
+            "Hi Team,",
             "",
-            f"This is a {label.lower()} reminder to attend the mandatory PoSH Sensitization Webinar for {company_name}:",
+            "This is a reminder to complete your mandatory Prevention of Sexual Harassment (POSH) training program within the next 7 days, by Tuesday, December 15.",
             "",
-            f"Session: {webinar.title}",
-            f"Speaker: {webinar.speaker}",
-            f"Date & Time: {session_str}",
+            "Completing this training is a mandatory compliance requirement for all employees to ensure we maintain a safe, respectful, and inclusive workplace. If you have not finished the modules yet, please log in to the training portal and complete them before the deadline.",
+            "",
+            "Please reach out to HR if you have trouble accessing the training portal or need any assistance.",
+            "",
+            "Best regards,",
+            "HR Team",
+            company_name,
         ]
-        if webinar.meeting_url:
-            lines.append(f"Join Link: {webinar.meeting_url}")
-        lines.extend(["", "Regards,", f"{company_name} HR & Compliance Team"])
         return "\n".join(lines)
 
     try:
