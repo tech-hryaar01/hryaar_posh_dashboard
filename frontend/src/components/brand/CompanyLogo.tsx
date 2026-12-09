@@ -22,6 +22,9 @@ const sizeMap = {
 };
 
 function resolveCuratedLogoPath(normalizedKey: string): string | null {
+  if (normalizedKey.includes('adfactors')) {
+    return '/logos/adfactorspr.jpg';
+  }
   if (normalizedKey.includes('nimbus') || normalizedKey.includes('acme')) {
     return '/logos/nimbus.svg';
   }
@@ -87,7 +90,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
               setImageFailed(true);
             }
           }}
-          className="w-full h-full object-contain p-1.5"
+          className={candidateSrc.endsWith('.jpg') || candidateSrc.endsWith('.jpeg') ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-1.5'}
         />
       </div>
     );
