@@ -2,6 +2,7 @@
 
 Production-ready, multi-tenant B2B SaaS platform for monitoring corporate Prevention of Sexual Harassment (PoSH) compliance under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013.
 
+> 🌐 **Live Production Portal**: https://posh.hryaar.com  
 > 📖 **Comprehensive System Manual**: For in-depth architecture diagrams, database dictionaries, operational playbooks, and developer handover documentation, see [COMPLETE_SYSTEM_AND_OPERATIONS_MANUAL.md](COMPLETE_SYSTEM_AND_OPERATIONS_MANUAL.md).
 
 ## Overview & Architecture
@@ -21,7 +22,7 @@ HRYAAR Digi-PoSH allows multiple independent organizations to use the same deplo
 
 ## Tech Stack
 
-- **Frontend**: Next.js 16.4.3 (App Router & Turbopack), React 19, TypeScript 5, Tailwind CSS, Recharts, Lucide Icons, Framer Motion, Axios.
+- **Frontend**: Next.js 16.5.0 (App Router & Turbopack), React 19, TypeScript 5, Tailwind CSS, Recharts, Lucide Icons, Framer Motion, Axios.
 - **Backend**: FastAPI 0.111.0 (Python 3.10+), SQLAlchemy 2.0.30, Pydantic v2 (ConfigDict), SQLite (dev) / PostgreSQL (production), Pytest, ReportLab.
 - **Security & Multi-Tenancy**: Cryptographic JWT authentication, server-derived tenant resolution, tenant-isolated file uploads (`/static/uploads/`), zero-leak audit trails.
 
